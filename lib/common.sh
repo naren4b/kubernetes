@@ -119,14 +119,23 @@ wait_core_networking() {
 
 # Check representative sensitive API actions without reading any resources.
 check_anonymous_rbac() {
-  local result action
-  for action in 'list secrets --all-namespaces' 'list pods --all-namespaces' 'list nodes' 'create clusterrolebindings'; do
-    local -a args
-    read -r -a args <<<"$action"
-    if result=$(k --request-timeout=10s auth can-i "${args[@]}" --as=system:anonymous --as-group=system:unauthenticated); then
-      die "Unexpected anonymous API permission: $action"
+  local result action verb resource group
+  # Ask as an administrator, not as the anonymous identity. An anonymous
+  # user may be denied permission to create a SelfSubjectAccessReview.
+  for action in 'list secrets' 'list pods' 'list nodes' 'create clusterrolebindings rbac.authorization.k8s.io'; do
+    read -r verb resource group <<<"$action"
+    if ! result=$(jq -n --arg verb "$verb" --arg resource "$resource" --arg group "$group" '
+      {apiVersion:"authorization.k8s.io/v1",kind:"SubjectAccessReview",
+       spec:{user:"system:anonymous",groups:["system:unauthenticated"],
+       resourceAttributes:{verb:$verb,resource:$resource,group:$group}}}
+    ' | k --request-timeout=10s create -f - -o json); then
+      die "Could not verify anonymous API permission: $verb $resource"
     fi
-    [[ $result == no ]] || die "Could not verify anonymous API permission: $action"
+    if jq -e '.status.allowed == true' <<<"$result" >/dev/null; then
+      die "Unexpected anonymous API permission: $verb $resource"
+    fi
+    jq -e '(.status.allowed == false) and ((.status.evaluationError // "") == "")' \
+      <<<"$result" >/dev/null || die "Could not verify anonymous API permission: $verb $resource"
   done
   echo "Anonymous RBAC checks passed for secrets, Pods, nodes and ClusterRoleBindings."
 }

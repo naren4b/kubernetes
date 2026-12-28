@@ -36,6 +36,8 @@ echo "DNS and HTTP Service checks passed."
 
 security() (
 require_root; require_api; need kubeadm stat ss
+echo '=== Anonymous API permissions (representative RBAC checks) ==='
+check_anonymous_rbac
 echo '=== Certificate expiry ==='
 kubeadm certs check-expiration
 echo '=== Credential file permissions (metadata only) ==='

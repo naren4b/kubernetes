@@ -248,6 +248,7 @@ echo "[4/5] Initialize control plane"
 init_control_plane
 echo "[5/5] Install Calico and wait for readiness"
 install_calico
+check_anonymous_rbac
 bash "$LAB_ROOT/manage-kubernetes.sh" status
 )
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

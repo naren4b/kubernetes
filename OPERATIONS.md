@@ -2,9 +2,17 @@
 
 ## Before installation
 
-Use a dedicated Ubuntu host. The installer modifies swap, containerd configuration and kernel settings. It refuses an active UFW firewall; review networking manually. Pod and Service CIDRs must not overlap each other or host routes. The API hostname must resolve only to the selected local IPv4 address. No firewall rules are opened or flushed. Reinstall retains the installed patch within the selected minor unless you set an exact matching K8S_PACKAGE_VERSION.
+Use a dedicated Ubuntu host. The installer modifies swap, containerd configuration and kernel settings. It warns about active UFW because it may interfere with Kubernetes and Calico. It does not disable or configure UFW or external firewall rules. Kube-proxy and Calico program their own rules for cluster traffic as designed. Required internal traffic must work; an external port blocked by infrastructure does not itself block installation. Pod and Service CIDRs must not overlap each other or host routes. The API hostname must resolve only to the selected local IPv4 address. The installer does not open or flush infrastructure or host firewall rules. Reinstall retains the installed patch within the selected minor unless you set an exact matching K8S_PACKAGE_VERSION.
 
 Reset is local: it retains packages, images and possibly local volume data and stale kube-proxy rules. On multi-node clusters, drain and delete workers from the control plane and reset each separately before resetting the control plane. Preserve redacted evidence before reset; restore a clean machine snapshot manually for a pristine baseline.
+
+## Resource and network behavior
+
+The installer detects logical CPU count, kernel-visible RAM and free root disk. The documented control-plane floor is 2 CPUs; kubeadm recommends 2 GB or more provisioned RAM per node. Memory and disk warnings are advisory, and upstream kubeadm preflight runs without suppressed errors. No fixed upper limit or predefined resource profile is imposed. Kubernetes still applies normal scheduler, kubelet, eviction and system resource accounting.
+
+Port access is determined by the listener, routing and infrastructure firewall. SSH is provided by the VM. The API uses TLS on the configured port, normally 6443, with authentication and RBAC for protected resources. Application ports 80/443 are reserved for later workloads; no listener, ingress, NodePort or LoadBalancer is created by the base. Keep API access private or limited to trusted addresses. Never expose etcd, kubelet or other internal control-plane ports publicly. Multi-node clusters also require appropriate internal connectivity.
+
+Follow the official [kubeadm installation prerequisites](https://v1-36.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/), [ports and protocols](https://kubernetes.io/docs/reference/networking/ports-and-protocols/), [release support](https://kubernetes.io/releases/), and [Calico requirements](https://docs.tigera.io/calico/latest/getting-started/kubernetes/requirements). Use documentation matching the installed Kubernetes minor.
 
 ## Reset and restore
 
@@ -79,7 +87,7 @@ Review the results:
 - Review namespace Pod Security Admission labels and NetworkPolicies. An empty policy list does not provide network isolation.
 - Review audit logging, encryption at rest, workload security contexts and image provenance separately before production use.
 
-The security command inspects metadata only. It does not apply policies, enable audit logging, configure encryption at rest, rotate certificates, or claim CIS compliance. Applying hardening without a plan could break the lab or system workloads. Test security policies in [learn/kubernetes](https://github.com/naren4b/learn/tree/main/kubernetes).
+The installer and security command check representative anonymous RBAC permissions for sensitive API actions. These checks do not cover every resource or network path. The security command inspects metadata only. It does not apply policies, enable audit logging, configure encryption at rest, rotate certificates, or claim CIS compliance. A single-node cluster shares control-plane and workload resources, is not highly available and is not a complete hardened production deployment. The Kubernetes defaults do not automatically provide deny-all application NetworkPolicies, encryption at rest, API audit policy, or protection from every insecure workload. Applying hardening without a plan could break the lab or system workloads. Test security policies in [learn/kubernetes](https://github.com/naren4b/learn/tree/main/kubernetes).
 
 Reference: [Kubernetes security checklist](https://kubernetes.io/docs/concepts/security/security-checklist/).
 

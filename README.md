@@ -1,6 +1,6 @@
 # Kubernetes lab on Ubuntu
 
-Designed for a **fresh Ubuntu 24.04 VM**. Install a working single-node Kubernetes cluster, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included. For repeatable VM restoration, take a clean pre-install snapshot using your infrastructure tools.
+Designed for a **fresh Ubuntu 24.04 VM**. Install a standard kubeadm single-node Kubernetes cluster using the upstream production-environment setup guide, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included. For repeatable VM restoration, take a clean pre-install snapshot using your infrastructure tools.
 
 ## Quick start
 
@@ -11,14 +11,16 @@ sudo bash install-kubernetes.sh
 kubectl get nodes
 ```
 
-The installer sets up containerd, Kubernetes and Calico. It waits for the node and core networking components to be ready. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
+The installer sets up containerd, Kubernetes and Calico. It waits for the node and core networking components to be ready and checks representative anonymous API permissions. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
 
 ## Prerequisites
 
 - Dedicated Ubuntu 24.04 VM, sudo, Python 3 and working DNS and package/image registry access.
-- Minimum 2 CPUs, 1800 MiB RAM, 10 GiB free disk. Prefer 4 CPUs and 8 GiB RAM.
+- Follow kubeadm requirements: at least 2 CPUs on a control-plane VM and 2 GB RAM per node. No fixed maximum CPU, RAM or disk capacity. Available resources are detected; the disk check is advisory. Kubeadm preflight remains authoritative.
 - The API hostname must resolve to the selected local IPv4 address. Defaults and overrides are in [lab.conf](lab.conf).
-- Infrastructure controls TCP 22 (SSH), 6443 (API) and 80/443 (future applications). Restrict SSH and API access to trusted sources. No default HTTP/HTTPS listener is installed.
+- Infrastructure controls TCP 22 (SSH), 6443 (API) and 80/443 (future applications). A port is externally reachable only if a service is listening and the network permits access. No default HTTP/HTTPS listener is installed. Restrict SSH and API access to trusted sources; never expose etcd or kubelet publicly. Required internal Kubernetes and CNI traffic must still work.
+
+Kubeadm defaults provide the baseline TLS and RBAC controls. Single-node scheduling is intentional; this is not an HA cluster or a fully hardened production service. Review the [Kubernetes security checklist](https://kubernetes.io/docs/concepts/security/security-checklist/) before production use.
 
 ## Optional operations
 
@@ -39,5 +41,7 @@ See [OPERATIONS.md](OPERATIONS.md) for reset, upgrade, recovery and optional wor
 ## AI advisor
 
 [AGENTS.md](AGENTS.md) defines the Kubernetes Lab Advisor for a coding agent working in this repository. Ask it to plan, inspect, troubleshoot or advise on any experiment. No autonomous service is installed.
+
+Follow the [version-specific kubeadm documentation](https://v1-36.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/) for the configured default. For overrides, check the Kubernetes release support and Calico compatibility before changing versions.
 
 Live installation and upgrade verification remain pending.

@@ -18,6 +18,25 @@ if make reinstall CONFIRM=no >/dev/null 2>&1; then echo 'Make reinstall accepted
 NODE_IP=192.0.2.5 HTTP_HOST_PORT=8080 bash -c 'source lab.conf; [[ $NODE_IP == 192.0.2.5 && $HTTP_HOST_PORT == 8080 && $CLUSTER_MODE == single-node ]]'
 env -u SSH_PORT -u API_SERVER_PORT -u HTTP_HOST_PORT -u HTTPS_HOST_PORT bash -c 'source lab.conf; [[ $SSH_PORT == 22 && $API_SERVER_PORT == 6443 && $HTTP_HOST_PORT == 80 && $HTTPS_HOST_PORT == 443 ]]'
 source lib/common.sh
+report_host_resources control-plane 2 4096 100
+report_host_resources control-plane 24 12288 1000
+report_host_resources worker 1 1024 5
+if (report_host_resources control-plane 1 4096 100); then echo 'Unsupported control-plane CPU count accepted'; exit 1; fi
+# A host-managed firewall is a warning, not a reason to bypass kubeadm checks.
+(
+  require_root() { :; }
+  require_os() { :; }
+  need() { :; }
+  fresh_node() { :; }
+  report_host_resources() { :; }
+  ufw() { [[ $1 == status ]] && echo 'Status: active'; }
+  check_network() { [[ $1 == control-plane ]]; }
+  preflight control-plane
+)
+# Simulate allowed, denied and unavailable authorization checks; no real API calls.
+(k() { echo no; return 1; }; check_anonymous_rbac)
+if (k() { echo yes; }; check_anonymous_rbac); then echo 'Anonymous allow accepted'; exit 1; fi
+if (k() { return 1; }; check_anonymous_rbac); then echo 'Missing API result accepted'; exit 1; fi
 [[ $(upgrade_target v1.36.8 1.36.9-1.1) == v1.36.9 ]]
 [[ $(upgrade_target v1.36.8 1.37.0-1.1) == v1.37.0 ]]
 for version in 1.36.8-1.1 1.36.7-1.1 1.35.9-1.1 1.38.0-1.1 1.37.0 1.37.0-rc.1 latest; do
@@ -42,9 +61,10 @@ make -n reinstall CONFIRM=yes >/dev/null
   install_packages() { echo packages >> "$tmp/steps"; }
   init_control_plane() { echo control-plane >> "$tmp/steps"; }
   install_calico() { echo calico >> "$tmp/steps"; }
+  check_anonymous_rbac() { echo security >> "$tmp/steps"; }
   bash() { [[ $1 == "$LAB_ROOT/manage-kubernetes.sh" && $2 == status ]] && echo status >> "$tmp/steps"; }
   main
-  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncalico\nstatus')" ]]
+  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncalico\nsecurity\nstatus')" ]]
 )
 [[ ! -d addons && ! -d labs && ! -d bootstrap && ! -d operations ]]
 echo 'Offline lifecycle checks passed.'

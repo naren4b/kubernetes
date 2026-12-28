@@ -69,16 +69,43 @@ for route in ([] if route_check == 'skip-routes' else json.loads(subprocess.chec
         raise SystemExit(f"Cluster CIDR overlaps host route {dst}")
 PY
 }
+# Report actual capacity without imposing custom sizing limits.
+report_host_resources() {
+  local role=$1 cpus=$2 ram_mib=$3 disk_gib=$4
+  printf 'Host capacity: %s CPUs, %s MiB RAM, %s GiB free root disk.\n' "$cpus" "$ram_mib" "$disk_gib"
+  if [[ $role == control-plane && $cpus -lt 2 ]]; then
+    die "Kubeadm requires at least 2 CPUs on a control-plane machine."
+  fi
+  if (( ram_mib < WARN_RAM_MIB )); then
+    echo "Warning: kubeadm recommends at least 2 GB provisioned RAM per node. Review available memory." >&2
+  fi
+  if (( disk_gib < WARN_FREE_DISK_GIB )); then
+    echo "Warning: limited root disk space; allow enough space for images, logs and etcd." >&2
+  fi
+  echo "Kubernetes uses the available node capacity; kubeadm preflight checks remain enabled."
+}
 preflight() {
   require_root; require_os; need python3 ip systemctl
   fresh_node
-  [[ $(nproc) -ge $MIN_CPU ]] || die "Need at least $MIN_CPU CPUs."
-  [[ $(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo) -ge $MIN_RAM_MIB ]] || die "Insufficient memory."
-  [[ $(df -Pk / | awk 'NR==2 {print int($4/1048576)}') -ge $MIN_FREE_DISK_GIB ]] || die "Insufficient free root disk."
+  report_host_resources "$1" "$(nproc)" "$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)" "$(df -Pk / | awk 'NR==2 {print int($4/1048576)}')"
   if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
-    die "Active UFW: review Kubernetes networking before installation; firewall is not changed."
+    echo "Warning: active UFW may interfere with Kubernetes and Calico traffic. Network rules are managed externally." >&2
   fi
   check_network "$1"
+}
+
+# Check representative sensitive API actions without reading any resources.
+check_anonymous_rbac() {
+  local result action
+  for action in 'list secrets --all-namespaces' 'list pods --all-namespaces' 'list nodes' 'create clusterrolebindings'; do
+    local -a args
+    read -r -a args <<<"$action"
+    if result=$(k --request-timeout=10s auth can-i "${args[@]}" --as=system:anonymous --as-group=system:unauthenticated); then
+      die "Unexpected anonymous API permission: $action"
+    fi
+    [[ $result == no ]] || die "Could not verify anonymous API permission: $action"
+  done
+  echo "Anonymous RBAC checks passed for secrets, Pods, nodes and ClusterRoleBindings."
 }
 
 configure_kubernetes_repo() {

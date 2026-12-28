@@ -14,6 +14,8 @@ source ~/.bashrc
 
 Optional inputs: `bash bootstrap.sh v1.36 api.example.com`. The hostname must resolve to the selected local IPv4 address. The script clones into ~/kubernetes, installs any missing Git and prerequisite tools, then runs make install. It refuses an existing checkout instead of overwriting it. Review the script before running it with sudo privileges. All existing installation stage logs are retained.
 
+To publish a Gist, copy the complete bootstrap.sh file, including its shebang. Keep only this entrypoint in the Gist; the installation logic and settings stay in this repository. Use the Gist's raw URL with wget, and run as the intended login user.
+
 To install manually:
 
 

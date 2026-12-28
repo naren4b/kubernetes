@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# BEGIN GIST BOOTSTRAP (copy this entire file, including the shebang)
 # Bootstrap a fresh Ubuntu lab from the reviewed main branch.
 # Usage: bash bootstrap.sh [K8S_MINOR] [API_SERVER_HOSTNAME]
 set -Eeuo pipefail
@@ -46,3 +47,5 @@ main() {
 
 # Calling main last prevents an incomplete downloaded function from running.
 main "$@"
+
+# END GIST BOOTSTRAP

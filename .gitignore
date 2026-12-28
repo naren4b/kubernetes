@@ -1,0 +1,14 @@
+# Local credentials and sensitive lab evidence. Never commit these files.
+.env
+.env.*
+!.env.example
+.kube/
+kubeconfig
+*.kubeconfig
+*.key
+*.pem
+*.p12
+*.pfx
+*.token
+lab.local.conf
+evidence/private/

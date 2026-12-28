@@ -6,6 +6,12 @@ Use a dedicated Ubuntu 24.04 or 26.04 LTS host. Ubuntu 26.04 ships containerd 2.
 
 Reset is local: it retains packages, images and possibly local volume data and stale kube-proxy rules. On multi-node clusters, drain and delete workers from the control plane and reset each separately before resetting the control plane. Preserve redacted evidence before reset; restore a clean machine snapshot manually for a pristine baseline.
 
+## EC2 lab integration
+
+The companion [EC2 Terraform lab](https://github.com/naren4b/learn/tree/main/ec2) creates the VM separately, including an Ubuntu 26.04 LTS AMI. Verify the actual OS, accessible CPU and memory, disk, private address and DNS on the VM before installing. Use the VM's resolvable private hostname for the kubeadm API unless a custom DNS name is explicitly configured.
+
+The EC2 lab's default security group allows HTTP/HTTPS and SSH from an approved source, along with traffic within the same security group. Kubernetes API access from outside the security group is not enabled by default. Run kubectl locally over SSH, or arrange trusted external API access and DNS separately through the infrastructure owner. The Kubernetes installer never changes the EC2 security group, AMI, Terraform state or instance lifecycle.
+
 ## Resource and network behavior
 
 The installer detects logical CPU count, kernel-visible RAM and free root disk. The documented control-plane floor is 2 CPUs; kubeadm recommends 2 GB or more provisioned RAM per node. Memory and disk warnings are advisory, and upstream kubeadm preflight runs without suppressed errors. No fixed upper limit or predefined resource profile is imposed. Kubernetes still applies normal scheduler, kubelet, eviction and system resource accounting.

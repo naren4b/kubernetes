@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # BEGIN GIST BOOTSTRAP (copy this entire file, including the shebang)
-# Bootstrap a fresh Ubuntu lab from the reviewed main branch.
+# Bootstrap a fresh Ubuntu lab from the default or selected version branch.
 # Usage: bash bootstrap.sh [K8S_MINOR] [API_SERVER_HOSTNAME]
 set -Eeuo pipefail
 
@@ -9,12 +9,16 @@ main() {
   local directory="${LAB_DIR:-$HOME/kubernetes}"
   local admin_user="${LAB_USER:-${SUDO_USER:-$(id -un)}}"
   local minor="${1:-${K8S_MINOR:-}}"
+  local ref=main
+  if [[ -n $minor ]]; then
+    case "$minor" in v1.35|v1.36|v1.37) ref=$minor ;; *) echo "Choose v1.35, v1.36 or v1.37." >&2; return 2 ;; esac
+  fi
   local api_hostname="${2:-${API_SERVER_HOSTNAME:-}}"
   local -a elevate=() settings=()
   [[ $# -le 2 ]] || { echo 'Usage: bootstrap.sh [K8S_MINOR] [API_SERVER_HOSTNAME]' >&2; return 2; }
   source /etc/os-release
-  [[ $ID == ubuntu && ( $VERSION_ID == 24.04 || $VERSION_ID == 26.04 ) ]] || {
-    echo 'Use Ubuntu 24.04 or 26.04 LTS.' >&2; return 1;
+  [[ $ID == ubuntu ]] || {
+    echo 'Use Ubuntu with APT and systemd.' >&2; return 1;
   }
   getent passwd "$admin_user" >/dev/null || { echo "Unknown administrator: $admin_user" >&2; return 1; }
   [[ ! -e $directory && ! -L $directory ]] || {
@@ -29,7 +33,7 @@ main() {
     "${elevate[@]}" env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get update
     "${elevate[@]}" env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y git ca-certificates
   fi
-  git clone --depth 1 --branch main "$repo" "$directory"
+  git clone --depth 1 --branch "$ref" "$repo" "$directory"
   cd "$directory"
   printf 'Repository revision: %s\n' "$(git rev-parse HEAD)"
   [[ -f install.sh && -f Makefile ]] || { echo 'Required installer files are missing.' >&2; return 1; }

@@ -8,7 +8,9 @@ require_root; require_os; fresh_node
 install_prerequisite_tools
 preflight "$ROLE"
 swapoff -a
-cp -a --update=none /etc/fstab /etc/fstab.k8s-lab.bak
+if [[ ! -e /etc/fstab.k8s-lab.bak ]]; then
+  cp -a /etc/fstab /etc/fstab.k8s-lab.bak
+fi
 sed -i '/^[[:space:]]*#/! { /[[:space:]]swap[[:space:]]/ s/^/# /; }' /etc/fstab
 cat >/etc/modules-load.d/k8s-lab.conf <<'MODULES'
 overlay

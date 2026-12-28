@@ -1,6 +1,6 @@
 # Kubernetes lab on Ubuntu
 
-Designed for a **fresh Ubuntu 24.04 VM**. Install a standard kubeadm single-node Kubernetes cluster using the upstream production-environment setup guide, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included. For repeatable VM restoration, take a clean pre-install snapshot using your infrastructure tools.
+Designed for a **fresh Ubuntu 24.04 or 26.04 LTS VM**. Install a standard kubeadm single-node Kubernetes cluster using the upstream production-environment setup guide, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included. For repeatable VM restoration, take a clean pre-install snapshot using your infrastructure tools.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ The installer sets up containerd, Kubernetes and Calico. It waits for the node a
 
 ## Prerequisites
 
-- Dedicated Ubuntu 24.04 VM, sudo, Python 3 and working DNS and package/image registry access.
+- Dedicated Ubuntu 24.04 or 26.04 LTS VM, sudo, Python 3 and working DNS and package/image registry access.
 - Follow kubeadm requirements: at least 2 CPUs on a control-plane VM and 2 GB RAM per node. No fixed maximum CPU, RAM or disk capacity. Available resources are detected; the disk check is advisory. Kubeadm preflight remains authoritative.
 - The API hostname must resolve to the selected local IPv4 address. Defaults and overrides are in [lab.conf](lab.conf).
 - Infrastructure controls TCP 22 (SSH), 6443 (API) and 80/443 (future applications). A port is externally reachable only if a service is listening and the network permits access. No default HTTP/HTTPS listener is installed. Restrict SSH and API access to trusted sources; never expose etcd or kubelet publicly. Required internal Kubernetes and CNI traffic must still work.
@@ -44,4 +44,4 @@ See [OPERATIONS.md](OPERATIONS.md) for reset, upgrade, recovery and optional wor
 
 Follow the [version-specific kubeadm documentation](https://v1-36.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/) for the configured default. For overrides, check the Kubernetes release support and Calico compatibility before changing versions.
 
-Live installation and upgrade verification remain pending.
+Ubuntu 26.04 LTS support is enabled after a compatibility review of kubeadm and the Ubuntu containerd package. Live installation and upgrade verification remain pending.

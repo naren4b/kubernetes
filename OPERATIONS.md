@@ -2,9 +2,15 @@
 
 ## Before installation
 
-Use a dedicated Ubuntu host. The installer modifies swap, containerd configuration and kernel settings. It warns about active UFW because it may interfere with Kubernetes and Calico. It does not disable or configure UFW or external firewall rules. Kube-proxy and Calico program their own rules for cluster traffic as designed. Required internal traffic must work; an external port blocked by infrastructure does not itself block installation. Pod and Service CIDRs must not overlap each other or host routes. The API hostname must resolve only to the selected local IPv4 address. The installer does not open or flush infrastructure or host firewall rules. Reinstall retains the installed patch within the selected minor unless you set an exact matching K8S_PACKAGE_VERSION.
+Use a dedicated Ubuntu 24.04 or 26.04 LTS host. Ubuntu 26.04 ships containerd 2.x; the installer checks the containerd configuration and CRI readiness. Kubeadm's kernel and system preflight checks remain enabled. If a required kernel module or package is unavailable, investigate the VM image rather than skipping those checks. The installer modifies swap, containerd configuration and kernel settings. It warns about active UFW because it may interfere with Kubernetes and Calico. It does not disable or configure UFW or external firewall rules. Kube-proxy and Calico program their own rules for cluster traffic as designed. Required internal traffic must work; an external port blocked by infrastructure does not itself block installation. Pod and Service CIDRs must not overlap each other or host routes. The API hostname must resolve only to the selected local IPv4 address. The installer does not open or flush infrastructure or host firewall rules. Reinstall retains the installed patch within the selected minor unless you set an exact matching K8S_PACKAGE_VERSION.
 
 Reset is local: it retains packages, images and possibly local volume data and stale kube-proxy rules. On multi-node clusters, drain and delete workers from the control plane and reset each separately before resetting the control plane. Preserve redacted evidence before reset; restore a clean machine snapshot manually for a pristine baseline.
+
+## EC2 lab integration
+
+The companion [EC2 Terraform lab](https://github.com/naren4b/learn/tree/main/ec2) creates the VM separately, including an Ubuntu 26.04 LTS AMI. Verify the actual OS, accessible CPU and memory, disk, private address and DNS on the VM before installing. Use the VM's resolvable private hostname for the kubeadm API unless a custom DNS name is explicitly configured.
+
+The EC2 lab's default security group allows HTTP/HTTPS and SSH from an approved source, along with traffic within the same security group. Kubernetes API access from outside the security group is not enabled by default. Run kubectl locally over SSH, or arrange trusted external API access and DNS separately through the infrastructure owner. The Kubernetes installer never changes the EC2 security group, AMI, Terraform state or instance lifecycle.
 
 ## Resource and network behavior
 

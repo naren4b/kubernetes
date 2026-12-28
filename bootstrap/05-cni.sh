@@ -37,6 +37,8 @@ jq -e --arg cidr "$POD_CIDR" '(.items | length > 0) and all(.items[]; .spec.cidr
 if [[ $CLUSTER_MODE == single-node ]]; then
   k wait --for=condition=Ready node/"$NODE_NAME" --timeout="$WAIT_TIMEOUT"
   k -n kube-system rollout status deployment/coredns --timeout="$WAIT_TIMEOUT"
+  k -n kube-system rollout status daemonset/kube-proxy --timeout="$WAIT_TIMEOUT"
+  k -n kube-system rollout status deployment/calico-kube-controllers --timeout="$WAIT_TIMEOUT"
 else
   echo "After adding an eligible worker, run make test to verify CoreDNS."
 fi

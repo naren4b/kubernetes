@@ -17,7 +17,6 @@ need() { local cmd; for cmd in "$@"; do command -v "$cmd" >/dev/null || die "Mis
 require_owned() { [[ -f $LAB_STATE_DIR/owned ]] || die "No lab ownership marker; unmanaged cluster refused."; }
 require_control_plane() { require_owned; [[ -f $ADMIN ]] || die "Run on the lab control plane."; }
 k() { kubectl --kubeconfig="$ADMIN" "$@"; }
-h() { helm --kubeconfig="$ADMIN" "$@"; }
 require_api() {
   require_control_plane
   k --request-timeout=10s get --raw=/readyz >/dev/null

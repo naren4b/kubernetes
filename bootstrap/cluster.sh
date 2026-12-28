@@ -3,18 +3,17 @@
 source "$(dirname "$0")/../lib/common.sh"
 ACTION=${1:-install}
 CONFIRM=${2:-}
-[[ $# -le 2 ]] || die "Usage: cluster.sh [install|worker|reinstall|reset|status|restart|storage|help] [--yes]"
+[[ $# -le 2 ]] || die "Usage: cluster.sh [install|worker|reinstall|reset|status|restart|help] [--yes]"
 case "$ACTION" in
-  help|--help|-h) echo "Usage: cluster.sh [install|worker|reinstall|reset|status|restart|storage|help] [--yes]"; exit ;;
+  help|--help|-h) echo "Usage: cluster.sh [install|worker|reinstall|reset|status|restart|help] [--yes]"; exit ;;
   reset|reinstall) [[ $CONFIRM == --yes ]] || die "Destructive action requires --yes." ;;
-  install|worker|status|restart|storage) [[ -z $CONFIRM ]] || die "Unexpected argument." ;;
+  install|worker|status|restart) [[ -z $CONFIRM ]] || die "Unexpected argument." ;;
   *) die "Unknown action: $ACTION" ;;
 esac
 require_root; require_os
 case "$ACTION" in
   reset) exec bash "$LAB_ROOT/operations/reset.sh" --yes ;;
   status|restart) exec bash "$LAB_ROOT/operations/$ACTION.sh" ;;
-  storage) exec bash "$LAB_ROOT/addons/storage.sh" ;;
   reinstall)
     require_owned
     [[ ! -f $LAB_STATE_DIR/role || $(cat "$LAB_STATE_DIR/role") == control-plane ]] || die "Use reset then worker to rejoin a worker."

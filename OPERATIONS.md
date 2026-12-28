@@ -101,7 +101,7 @@ Reference: [Kubernetes security checklist](https://kubernetes.io/docs/concepts/s
 
 ## Troubleshooting
 
-Installation is split into five stages in install/. Logs are saved separately in /var/log/kubernetes-lab/ with mode 0600 and directory mode 0700. The worker join stage also writes a private log. Do not publish raw logs; they may contain host-specific details and credential-related errors. Review and redact them before sharing. Logs stay on the VM until it is restored or removed.
+Installation is split into six stages in install/. Logs are saved separately in /var/log/kubernetes-lab/ with mode 0600 and directory mode 0700. The worker join stage also writes a private log. Do not publish raw logs; they may contain host-specific details and credential-related errors. Review and redact them before sharing. Logs stay on the VM until it is restored or removed.
 
 ```bash
 make logs
@@ -119,6 +119,7 @@ Start with `make troubleshoot`. It reports local runtime, kubelet, interfaces, r
 | --- | --- |
 | API unavailable | kubelet and containerd status, static Pods, port 6443, hostname resolution |
 | Node NotReady | Calico node Pods, kubelet logs, CNI files and host routes |
+| Calico webhook not ready | Deployment rollout, Pod events and image pulls; do not disable the webhook |
 | DNS fails | CoreDNS rollout, Service and EndpointSlice state |
 | Service traffic fails | kube-proxy, Calico and host networking |
 | Certificate error | API hostname and kubeadm certificate expiry |
@@ -143,7 +144,7 @@ sudo make CLUSTER_MODE=multi-node cluster
 make join-token
 ```
 
-CoreDNS may remain Pending until a worker joins. You can also add workers to an existing single-node cluster; its original scheduling policy is retained.
+CoreDNS and Calico webhooks may remain Pending until a worker joins. Run make test after adding an eligible worker. You can also add workers to an existing single-node cluster; its original scheduling policy is retained.
 
 On the control plane, make join-token prints the exact installed kubeadm package version and a short-lived join command. Copy the token and CA hash privately; do not save them in Git or publish logs. On each manually supplied Ubuntu worker, clone the same repository revision and execute:
 

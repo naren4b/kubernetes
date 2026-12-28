@@ -5,7 +5,6 @@ trap 'printf "Lab command failed at %s:%s\n" "${BASH_SOURCE[0]}" "$LINENO" >&2' 
 LAB_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$LAB_ROOT/lab.conf"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
-LAB_USER=${SUDO_USER:-$(id -un)}
 LAB_HOME=$(getent passwd "$LAB_USER" | cut -d: -f6)
 die() { echo "$*" >&2; exit 1; }
 require_root() { [[ $EUID == 0 ]] || die "Run with sudo."; }
@@ -103,6 +102,19 @@ preflight() {
     echo "Warning: active UFW may interfere with Kubernetes and Calico traffic. Network rules are managed externally." >&2
   fi
   check_network "$1"
+}
+
+# Wait for known core workloads, not arbitrary experiment Pods.
+wait_core_networking() {
+  local workload
+  for workload in daemonset/calico-node deployment/calico-kube-controllers deployment/calico-webhooks deployment/coredns daemonset/kube-proxy; do
+    if ! k -n kube-system rollout status "$workload" --timeout="$WAIT_TIMEOUT"; then
+      echo "Core workload not ready: $workload" >&2
+      k -n kube-system get pods -o wide || true
+      k -n kube-system get events --sort-by=.lastTimestamp || true
+      return 1
+    fi
+  done
 }
 
 # Check representative sensitive API actions without reading any resources.

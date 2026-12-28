@@ -18,8 +18,7 @@ fi
 smoke_test() (
 require_root; require_api
 k wait --for=condition=Ready nodes --all --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status deployment/coredns --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status daemonset/kube-proxy --timeout="$WAIT_TIMEOUT"
+wait_core_networking
 ns="lab-smoke-$(date +%s)-$$"
 k create namespace "$ns"
 trap 'k delete namespace "$ns" --ignore-not-found --wait=false' EXIT

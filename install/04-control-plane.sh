@@ -34,6 +34,7 @@ networking:
 CONFIG
 kubeadm config validate --config "$tmp"
 mark_owned control-plane
+configure_api_endpoint
 kubeadm init --config "$tmp" --skip-token-print
 install -d -m 0700 -o "$LAB_USER" -g "$(id -gn "$LAB_USER")" "$LAB_HOME/.kube"
 install -m 0600 -o "$LAB_USER" -g "$(id -gn "$LAB_USER")" "$ADMIN" "$LAB_HOME/.kube/config"

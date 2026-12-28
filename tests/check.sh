@@ -4,6 +4,7 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 for script in *.sh lab.conf lib/*.sh tests/*.sh install/*.sh; do bash -n "$script"; done
 for stage in install.sh install/*.sh; do (source "$stage"; type stage_main >/dev/null); done
+python3 -B tests/test_api_endpoint.py
 bash install-kubernetes.sh help
 bash manage-kubernetes.sh help
 for action in reset reinstall unsupported; do
@@ -19,6 +20,7 @@ if make reinstall CONFIRM=no >/dev/null 2>&1; then echo 'Make reinstall accepted
 NODE_IP=192.0.2.5 HTTP_HOST_PORT=8080 bash -c 'source lab.conf; [[ $NODE_IP == 192.0.2.5 && $HTTP_HOST_PORT == 8080 && $CLUSTER_MODE == single-node ]]'
 env -u SSH_PORT -u API_SERVER_PORT -u HTTP_HOST_PORT -u HTTPS_HOST_PORT bash -c 'source lab.conf; [[ $SSH_PORT == 22 && $API_SERVER_PORT == 6443 && $HTTP_HOST_PORT == 80 && $HTTPS_HOST_PORT == 443 ]]'
 LAB_USER=explicit-user SUDO_USER=other-user bash -c 'source lab.conf; [[ $LAB_USER == explicit-user ]]'
+API_SERVER_HOSTNAME=8.8.8.8 bash -c 'source lab.conf; [[ $API_SERVER_HOSTNAME == 8.8.8.8.nip.io ]]'
 source lib/common.sh
 # Check exact official repository paths, including the slash after stable:.
 [[ "$(kubernetes_repo_url v1.36)/Release.key" == 'https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key' ]]

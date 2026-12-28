@@ -9,10 +9,21 @@ LAB_USER=${SUDO_USER:-$(id -un)}
 LAB_HOME=$(getent passwd "$LAB_USER" | cut -d: -f6)
 die() { echo "$*" >&2; exit 1; }
 require_root() { [[ $EUID == 0 ]] || die "Run with sudo."; }
-require_os() {
-  source /etc/os-release
-  [[ $ID == "$OS_ID" && $VERSION_ID == "$OS_VERSION" ]] || die "Use Ubuntu $OS_VERSION."
+validate_os() {
+  local detected_id=$1 detected_version=$2 version
+  if [[ $detected_id == "$OS_ID" ]]; then
+    for version in "${SUPPORTED_UBUNTU_VERSIONS[@]}"; do
+      if [[ $detected_version == "$version" ]]; then
+        return 0
+      fi
+    done
+  fi
+  die "Unsupported OS: $detected_id $detected_version. Use Ubuntu LTS: ${SUPPORTED_UBUNTU_VERSIONS[*]}."
 }
+require_os() (
+  source /etc/os-release
+  validate_os "${ID:-unknown}" "${VERSION_ID:-unknown}"
+)
 need() { local cmd; for cmd in "$@"; do command -v "$cmd" >/dev/null || die "Missing prerequisite: $cmd"; done; }
 require_owned() { [[ -f $LAB_STATE_DIR/owned ]] || die "No lab ownership marker; unmanaged cluster refused."; }
 require_control_plane() { require_owned; [[ -f $ADMIN ]] || die "Run on the lab control plane."; }

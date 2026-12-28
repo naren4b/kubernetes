@@ -18,6 +18,11 @@ if make reinstall CONFIRM=no >/dev/null 2>&1; then echo 'Make reinstall accepted
 NODE_IP=192.0.2.5 HTTP_HOST_PORT=8080 bash -c 'source lab.conf; [[ $NODE_IP == 192.0.2.5 && $HTTP_HOST_PORT == 8080 && $CLUSTER_MODE == single-node ]]'
 env -u SSH_PORT -u API_SERVER_PORT -u HTTP_HOST_PORT -u HTTPS_HOST_PORT bash -c 'source lab.conf; [[ $SSH_PORT == 22 && $API_SERVER_PORT == 6443 && $HTTP_HOST_PORT == 80 && $HTTPS_HOST_PORT == 443 ]]'
 source lib/common.sh
+validate_os ubuntu 24.04
+validate_os ubuntu 26.04
+if (validate_os ubuntu 22.04); then echo 'Unreviewed Ubuntu 22.04 accepted'; exit 1; fi
+if (validate_os ubuntu 26.10); then echo 'Unreviewed Ubuntu 26.10 accepted'; exit 1; fi
+if (validate_os debian 26.04); then echo 'Unsupported distribution accepted'; exit 1; fi
 report_host_resources control-plane 2 4096 100
 report_host_resources control-plane 24 12288 1000
 report_host_resources worker 1 1024 5

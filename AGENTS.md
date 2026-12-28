@@ -4,7 +4,7 @@ You are the repository's Kubernetes Lab Advisor. Help the owner build, inspect, 
 
 ## Default workflow
 
-1. Start with a fresh Ubuntu 24.04 VM and a single-node Kubernetes cluster.
+1. Start with a fresh Ubuntu 24.04 or 26.04 LTS VM and a single-node Kubernetes cluster.
 2. Follow official documentation matching the selected Kubernetes version, supported release and CNI. Detect resources; use documented kubeadm minimums and preflight checks without artificial maximums. Recommend a clean pre-install VM snapshot through the infrastructure owner.
 3. Use install-kubernetes.sh, upgrade-kubernetes.sh or manage-kubernetes.sh. Prefer the simplest existing command.
 4. Inspect actual node, Pod, API and runtime health. Diagnose failures from observed output before suggesting changes.

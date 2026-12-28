@@ -1,48 +1,38 @@
-# Kubernetes on Ubuntu
+# Kubernetes lab on Ubuntu
 
-A minimal, repeatable Kubernetes cluster for labs. One Ubuntu 24.04 machine is enough. No Helm, storage, ingress or applications are installed by default.
+Designed for a **fresh Ubuntu 24.04 VM**. Install a working single-node Kubernetes cluster, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included.
 
-## Install
+## Quick start
 
 ```bash
 git clone https://github.com/naren4b/kubernetes.git
 cd kubernetes
 sudo bash install-kubernetes.sh
+kubectl get nodes
 ```
 
-The script installs containerd, Kubernetes and Calico, and waits for the cluster to be ready. Check it with `kubectl get nodes`.
+The installer sets up containerd, Kubernetes and Calico. It waits for the node and core networking components to be ready. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
 
-## Upgrade
+## Prerequisites
 
-```bash
-sudo bash upgrade-kubernetes.sh 1.36.9-1.1 --yes
-```
+- Dedicated Ubuntu 24.04 VM, sudo, Python 3 and working DNS and package/image registry access.
+- Minimum 2 CPUs, 1800 MiB RAM, 10 GiB free disk. Prefer 4 CPUs and 8 GiB RAM.
+- The API hostname must resolve to the selected local IPv4 address. Defaults and overrides are in [lab.conf](lab.conf).
+- Infrastructure controls TCP 22 (SSH), 6443 (API) and 80/443 (future applications). Restrict SSH and API access to trusted sources. No default HTTP/HTTPS listener is installed.
 
-Replace the example version with an exact available APT package version. Back up the lab first and verify compatibility. Only a healthy single-node cluster can be upgraded automatically; expect downtime. Same-minor or next-minor upgrades only.
+## Optional operations
 
-## Manage
+| Need | Command |
+| --- | --- |
+| Health | `sudo bash manage-kubernetes.sh status` |
+| Troubleshooting | `sudo bash manage-kubernetes.sh troubleshoot` |
+| Security inspection | `sudo bash manage-kubernetes.sh security` |
+| DNS and Service test | `sudo bash manage-kubernetes.sh test` |
+| Reuse the same VM | `sudo bash manage-kubernetes.sh reinstall --yes` |
+| Upgrade in place | `sudo bash upgrade-kubernetes.sh 1.36.9-1.1 --yes` |
 
-```bash
-sudo bash manage-kubernetes.sh status
-sudo bash manage-kubernetes.sh security
-sudo bash manage-kubernetes.sh troubleshoot
-sudo bash manage-kubernetes.sh test
-```
+Reinstall destroys local cluster state. The upgrade version is an example; use an exact available version, take backups and review compatibility before upgrading. Neither operation is needed for a new VM.
 
-Use `manage-kubernetes.sh reinstall --yes` to reset and recreate the lab or `manage-kubernetes.sh reset --yes` to destroy local cluster state. These delete cluster state, not the VM. Add sudo as above. Packages, images and some host state remain.
+See [OPERATIONS.md](OPERATIONS.md) for reset, upgrade, recovery and optional worker nodes. `make help` lists equivalent shortcuts; `make check` runs offline checks. Application and add-on experiments belong in [learn/kubernetes](https://github.com/naren4b/learn/tree/main/kubernetes).
 
-## Before you start
-
-- Dedicated Ubuntu 24.04, sudo, Python 3, working IPv4/DNS and registry/package access.
-- Minimum 2 CPUs, 1800 MiB RAM, 10 GiB disk. Prefer 4 CPUs and 8 GiB RAM.
-- The API hostname must resolve to the local node IP. All settings are in [lab.conf](lab.conf).
-- Infrastructure owns TCP 22 (SSH), 6443 (API) and 80/443 (future apps). The installer does not manage external firewalls or security groups. Restrict SSH and API access to trusted clients.
-
-## More
-
-- [Operations reference](OPERATIONS.md): upgrades, recovery, security, troubleshooting and optional workers.
-- [Learning labs and optional add-ons](https://github.com/naren4b/learn/tree/main/kubernetes).
-- `make help` lists equivalent shortcuts. `make check` runs offline checks.
-- [Official kubeadm documentation](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/).
-
-Live installation and upgrade validation are still pending.
+Live installation and upgrade verification remain pending.

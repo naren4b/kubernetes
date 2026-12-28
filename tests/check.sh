@@ -67,9 +67,29 @@ if (report_host_resources control-plane 1 4096 100); then echo 'Unsupported cont
   preflight control-plane
 )
 # Simulate allowed, denied and unavailable authorization checks; no real API calls.
-(k() { echo no; return 1; }; check_anonymous_rbac)
-if (k() { echo yes; }; check_anonymous_rbac); then echo 'Anonymous allow accepted'; exit 1; fi
-if (k() { return 1; }; check_anonymous_rbac); then echo 'Missing API result accepted'; exit 1; fi
+(
+  k() {
+    [[ $* == '--request-timeout=10s create -f - -o json' ]] || return 1
+    jq -e '
+      .kind == "SubjectAccessReview" and
+      .spec.user == "system:anonymous" and
+      .spec.groups == ["system:unauthenticated"] and
+      (.spec.resourceAttributes |
+        if .resource == "clusterrolebindings" then
+          .verb == "create" and .group == "rbac.authorization.k8s.io"
+        else
+          .verb == "list" and .group == "" and
+          (.resource == "secrets" or .resource == "pods" or .resource == "nodes")
+        end)
+    ' >/dev/null || return 1
+    echo '{"status":{"allowed":false}}'
+  }
+  check_anonymous_rbac
+)
+if (k() { cat >/dev/null; echo '{"status":{"allowed":true}}'; }; check_anonymous_rbac); then echo 'Anonymous allow accepted'; exit 1; fi
+if (k() { cat >/dev/null; return 1; }; check_anonymous_rbac); then echo 'Missing API result accepted'; exit 1; fi
+if (k() { cat >/dev/null; echo '{"status":{}}'; }; check_anonymous_rbac); then echo 'Missing allowed field accepted'; exit 1; fi
+if (k() { cat >/dev/null; echo '{"status":{"allowed":false,"evaluationError":"review failed"}}'; }; check_anonymous_rbac); then echo 'Failed evaluation accepted'; exit 1; fi
 [[ $(upgrade_target v1.36.8 1.36.9-1.1) == v1.36.9 ]]
 [[ $(upgrade_target v1.36.8 1.37.0-1.1) == v1.37.0 ]]
 for version in 1.36.8-1.1 1.36.7-1.1 1.35.9-1.1 1.38.0-1.1 1.37.0 1.37.0-rc.1 latest; do

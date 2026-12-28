@@ -10,7 +10,7 @@ Designed for a **fresh Ubuntu VM**. Install a standard kubeadm single-node Kuber
 | v1.35 | v1.35.12 |
 | v1.37 | v1.37.4 |
 
-The pins match the selected upstream patch releases on 2026-12-28. The v1.37 branch tracks the latest reviewed patch in that minor, not the latest global Kubernetes release. Calico v3.33 supports these three minors. Revisit the pins when upstream security patches are published. Use an exact patch when reproducibility matters.
+The pins match the selected upstream patch releases on 2026-12-28. The v1.37 branch tracks the latest reviewed patch in that minor, not the latest global Kubernetes release. Calico v3.33 supports these three minors. Cilium 1.20.6 is the default for the tested v1.35/v1.36 lines; select Calico explicitly for v1.37. Revisit the pins when upstream security patches are published. Use an exact patch when reproducibility matters.
 
 Select a branch with `git clone --branch v1.37 https://github.com/naren4b/kubernetes.git` or use `bash bootstrap.sh v1.37`. The default clone is main. An explicit `K8S_PACKAGE_VERSION` overrides the default pin within the selected minor. An already installed patch is retained on reinstall; use the upgrade command for version changes.
 
@@ -55,11 +55,24 @@ kubectl get nodes
 
 The standalone `install.sh` checks the VM and installs missing prerequisite tools, including Make, Python, curl and GPG. It does not initialize Kubernetes or change kernel settings. You can also use `sudo bash install-kubernetes.sh`, which ensures the prerequisites during the prepare stage.
 
-The installer sets up containerd, Kubernetes and Calico. In single-node mode it waits for the node, control-plane Pods and core networking workloads, including Calico webhooks and both default CoreDNS replicas. It also checks representative anonymous API permissions. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
+The installer sets up containerd, Kubernetes, Cilium (default) or Calico, and Metrics Server. In single-node mode it waits for the node, control-plane Pods and core networking workloads, including the selected CNI and both default CoreDNS replicas. It also checks representative anonymous API permissions. A pinned temporary Helm binary installs Cilium; no persistent Helm CLI, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
+
+## Select networking
+
+The interactive bootstrap asks for the CNI (default Cilium). For unattended setup:
+
+```bash
+CNI=cilium bash bootstrap.sh v1.36
+CNI=calico bash bootstrap.sh v1.37
+```
+
+Both modes retain kube-proxy. Cilium uses Kubernetes PodCIDRs and enables local Hubble flow observability; Relay and UI remain optional. Existing clusters retain their installed CNI. Switch providers only on a fresh VM. Cilium reset/reinstall is intentionally blocked until host BPF cleanup is independently validated.
+
+Metrics Server is installed by default with trusted kubelet serving certificates and APIService TLS verification. Run `kubectl top nodes` and `kubectl top pods -A`. For workers, review and approve serving CSRs manually (see [OPERATIONS.md](OPERATIONS.md)).
 
 ## Installation stages and logs
 
-Run the pre-check first on a fresh VM. Then `make install` runs the six numbered files in order:
+Run the pre-check first on a fresh VM. Then `make install` runs the seven numbered stages in order:
 
 | Target | Script |
 | --- | --- |
@@ -68,8 +81,9 @@ Run the pre-check first on a fresh VM. Then `make install` runs the six numbered
 | make runtime | install/02-containerd.sh |
 | make packages | install/03-kubernetes-packages.sh |
 | make control-plane | install/04-control-plane.sh |
-| make cni | install/05-calico.sh |
+| make cni | install/05-cni.sh (dispatches Cilium or Calico) |
 | make cli | install/06-cli.sh |
+| make metrics | install/07-metrics-server.sh |
 
 Each stage writes its own timestamped root-only log in /var/log/kubernetes-lab/ and stops on failure. Run `make logs` to list them. For a failed package download, fix repository connectivity, then run `make packages`, `make control-plane`, `make cni` and `make cli` in order if the control plane has not yet been initialized. Use the same configuration and sudo login user across stages.
 

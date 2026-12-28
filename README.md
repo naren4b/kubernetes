@@ -4,30 +4,51 @@ Designed for a **fresh Ubuntu 24.04 or 26.04 LTS VM**. Install a standard kubead
 
 ## Quick start
 
+On a fresh Ubuntu VM, download and inspect the bootstrap script from the reviewed main branch, then run it as your intended login user:
+
+```bash
+wget -O bootstrap.sh https://raw.githubusercontent.com/naren4b/kubernetes/main/bootstrap.sh
+bash bootstrap.sh
+source ~/.bashrc
+```
+
+Optional inputs: `bash bootstrap.sh v1.36 api.example.com`. The hostname must resolve to the selected local IPv4 address. The script clones into ~/kubernetes, installs any missing Git and prerequisite tools, then runs make install. It refuses an existing checkout instead of overwriting it. Review the script before running it with sudo privileges. All existing installation stage logs are retained.
+
+To publish a Gist, copy the complete bootstrap.sh file, including its shebang. Keep only this entrypoint in the Gist; the installation logic and settings stay in this repository. Use the Gist's raw URL with wget, and run as the intended login user.
+
+To install manually:
+
+
 ```bash
 git clone https://github.com/naren4b/kubernetes.git
 cd kubernetes
+sudo bash install.sh
 sudo make install
+source ~/.bashrc
 kubectl get nodes
 ```
 
-If Make is absent, install it with `sudo apt-get install -y make` after updating APT, or use `sudo bash install-kubernetes.sh`.
+The standalone `install.sh` checks the VM and installs missing prerequisite tools, including Make, Python, curl and GPG. It does not initialize Kubernetes or change kernel settings. You can also use `sudo bash install-kubernetes.sh`, which ensures the prerequisites during the prepare stage.
 
-The installer sets up containerd, Kubernetes and Calico. It waits for the node and core networking components to be ready and checks representative anonymous API permissions. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
+The installer sets up containerd, Kubernetes and Calico. In single-node mode it waits for the node, control-plane Pods and core networking workloads, including Calico webhooks and both default CoreDNS replicas. It also checks representative anonymous API permissions. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
 
 ## Installation stages and logs
 
-`make install` runs these files in order:
+Run the pre-check first on a fresh VM. Then `make install` runs the six numbered files in order:
 
 | Target | Script |
 | --- | --- |
+| sudo bash install.sh (or make prereq) | install.sh (host and tools only) |
 | make prepare | install/01-prepare-os.sh |
 | make runtime | install/02-containerd.sh |
 | make packages | install/03-kubernetes-packages.sh |
 | make control-plane | install/04-control-plane.sh |
 | make cni | install/05-calico.sh |
+| make cli | install/06-cli.sh |
 
-Each stage writes its own timestamped root-only log in /var/log/kubernetes-lab/ and stops on failure. Run `make logs` to list them. For a failed package download, fix repository connectivity, then run `make packages`, `make control-plane` and `make cni` in order if the control plane has not yet been initialized. Use the same configuration and sudo login user across stages.
+Each stage writes its own timestamped root-only log in /var/log/kubernetes-lab/ and stops on failure. Run `make logs` to list them. For a failed package download, fix repository connectivity, then run `make packages`, `make control-plane`, `make cni` and `make cli` in order if the control plane has not yet been initialized. Use the same configuration and sudo login user across stages.
+
+Run installation with sudo from your intended login account. If you install directly from a root shell, use `make install LAB_USER=ubuntu` to explicitly select the administrator account. The installer creates its private kubeconfig for that account only. The CLI stage adds Bash completion and the `k` alias once; reload your shell with `source ~/.bashrc`. On an existing cluster, run `make cli` to configure the current sudo login user without reinstalling.
 
 Review and redact the failed stage log before sharing it with the advisor. No raw logs or credentials go into Git.
 

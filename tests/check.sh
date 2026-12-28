@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 for script in *.sh lab.conf lib/*.sh tests/*.sh install/*.sh; do bash -n "$script"; done
-for stage in install/*.sh; do (source "$stage"; type stage_main >/dev/null); done
+for stage in install.sh install/*.sh; do (source "$stage"; type stage_main >/dev/null); done
 bash install-kubernetes.sh help
 bash manage-kubernetes.sh help
 for action in reset reinstall unsupported; do
@@ -18,7 +18,26 @@ if make destroy CONFIRM=no >/dev/null 2>&1; then echo 'Make destroy accepted wit
 if make reinstall CONFIRM=no >/dev/null 2>&1; then echo 'Make reinstall accepted without confirmation'; exit 1; fi
 NODE_IP=192.0.2.5 HTTP_HOST_PORT=8080 bash -c 'source lab.conf; [[ $NODE_IP == 192.0.2.5 && $HTTP_HOST_PORT == 8080 && $CLUSTER_MODE == single-node ]]'
 env -u SSH_PORT -u API_SERVER_PORT -u HTTP_HOST_PORT -u HTTPS_HOST_PORT bash -c 'source lab.conf; [[ $SSH_PORT == 22 && $API_SERVER_PORT == 6443 && $HTTP_HOST_PORT == 80 && $HTTPS_HOST_PORT == 443 ]]'
+LAB_USER=explicit-user SUDO_USER=other-user bash -c 'source lab.conf; [[ $LAB_USER == explicit-user ]]'
 source lib/common.sh
+# Check exact official repository paths, including the slash after stable:.
+[[ "$(kubernetes_repo_url v1.36)/Release.key" == 'https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key' ]]
+[[ "$(kubernetes_repo_url v1.37)/" == 'https://pkgs.k8s.io/core:/stable:/v1.37/deb/' ]]
+if (kubernetes_repo_url latest); then echo 'Invalid repository minor accepted'; exit 1; fi
+# Mock the package checks and APT commands; never install packages in tests.
+(
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  PREREQUISITE_PACKAGES=(make curl)
+  need() { :; }
+  apt-get() { printf '%s\n' "$*" >> "$tmp/apt"; }
+  dpkg-query() { printf 'install ok installed'; }
+  install_prerequisite_tools
+  [[ ! -e $tmp/apt ]]
+  dpkg-query() { [[ $3 != make ]] && printf 'install ok installed'; }
+  install_prerequisite_tools
+  [[ $(cat "$tmp/apt") == "$(printf 'update\ninstall -y make')" ]]
+)
 validate_os ubuntu 24.04
 validate_os ubuntu 26.04
 if (validate_os ubuntu 22.04); then echo 'Unreviewed Ubuntu 22.04 accepted'; exit 1; fi
@@ -48,7 +67,7 @@ if (k() { return 1; }; check_anonymous_rbac); then echo 'Missing API result acce
 for version in 1.36.8-1.1 1.36.7-1.1 1.35.9-1.1 1.38.0-1.1 1.37.0 1.37.0-rc.1 latest; do
   if upgrade_target v1.36.8 "$version"; then echo "Invalid upgrade accepted: $version"; exit 1; fi
 done
-for target in install cluster worker join-token status test security troubleshoot restart prepare runtime packages control-plane cni logs; do make -n "$target" >/dev/null; done
+for target in install cluster worker join-token status test security troubleshoot restart prereq prepare runtime packages control-plane cni cli logs; do make -n "$target" >/dev/null; done
 make -n upgrade CONFIRM=yes UPGRADE_PACKAGE_VERSION=1.36.9-1.1 >/dev/null
 make -n reset CONFIRM=yes >/dev/null
 make -n destroy CONFIRM=yes >/dev/null
@@ -69,13 +88,63 @@ make -n reinstall CONFIRM=yes >/dev/null
       "$LAB_ROOT/install/03-kubernetes-packages.sh") echo packages >> "$tmp/steps" ;;
       "$LAB_ROOT/install/04-control-plane.sh") echo control-plane >> "$tmp/steps" ;;
       "$LAB_ROOT/install/05-calico.sh") echo calico >> "$tmp/steps" ;;
+      "$LAB_ROOT/install/06-cli.sh") echo cli >> "$tmp/steps" ;;
       "$LAB_ROOT/manage-kubernetes.sh") [[ $2 == status ]] && echo status >> "$tmp/steps" ;;
       *) return 1 ;;
     esac
   }
   main
-  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncalico\nstatus')" ]]
+  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncalico\ncli\nstatus')" ]]
 
+)
+# Verify the webhook is part of readiness and a failed rollout is not ignored.
+(
+  k() { printf '%s\n' "$*" >> "$tmp/calls"; }
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  wait_core_networking
+  grep -Fq 'rollout status deployment/calico-webhooks' "$tmp/calls"
+  k() { [[ $* != *'rollout status deployment/calico-webhooks'* ]]; }
+  if wait_core_networking; then echo 'Unready webhook accepted'; exit 1; fi
+)
+# Configure a temporary Bash home twice, without changing the real account.
+(
+  source install/06-cli.sh
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  LAB_HOME=$tmp
+  printf '%s\n' '# existing settings' > "$tmp/.bashrc"
+  runuser() { shift 3; "$@"; }
+  configure_bash_completion
+  configure_bash_completion
+  [[ $(grep -c '^# BEGIN Kubernetes lab CLI$' "$tmp/.bashrc") == 1 ]]
+  grep -Fxq '# existing settings' "$tmp/.bashrc"
+  grep -Fxq '  alias k=kubectl' "$tmp/.bashrc"
+  grep -Fxq '  complete -o default -F __start_kubectl k' "$tmp/.bashrc"
+  bash -n "$tmp/.bashrc"
+)
+# Mock the bootstrap on a fresh home: no network, APT or cluster changes.
+(
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  export LAB_DIR="$tmp/kubernetes" LAB_USER="$(id -un)"
+  source() {
+    if [[ $1 == /etc/os-release ]]; then ID=ubuntu; VERSION_ID=26.04; else builtin source "$@"; fi
+  }
+  git() {
+    case "$1" in
+      clone) [[ $* == *'https://github.com/naren4b/kubernetes.git'* ]]; mkdir "$LAB_DIR"; touch "$LAB_DIR/install.sh" "$LAB_DIR/Makefile" ;;
+      rev-parse) echo mock-revision ;;
+      *) return 1 ;;
+    esac
+  }
+  # The script uses sudo env as a non-root user and env directly as root.
+  env() { printf '%s\n' "$*" >> "$tmp/bootstrap-calls"; }
+  sudo() { "$@"; }
+  builtin source "$LAB_ROOT/bootstrap.sh" v1.36 api.example.com
+  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*bash install.sh' "$tmp/bootstrap-calls"
+  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*make install' "$tmp/bootstrap-calls"
+  if main; then echo 'Existing bootstrap directory accepted'; exit 1; fi
 )
 # Verify real log tee/exit behavior with an isolated fixture, not a VM stage.
 (

@@ -34,20 +34,22 @@ if [[ $role == control-plane ]]; then
   [[ ! -e "$LAB_HOME/.kube/config" ]] || die "Existing user kubeconfig; move it aside explicitly."
   [[ $CLUSTER_MODE == single-node || $CLUSTER_MODE == multi-node ]] || die "Invalid CLUSTER_MODE."
 fi
-echo "[1/5] Prepare Ubuntu"
+echo "[1/6] Prepare Ubuntu"
 bash "$LAB_ROOT/install/01-prepare-os.sh" "$role"
-echo "[2/5] Configure containerd"
+echo "[2/6] Configure containerd"
 bash "$LAB_ROOT/install/02-containerd.sh"
-echo "[3/5] Install Kubernetes packages"
+echo "[3/6] Install Kubernetes packages"
 bash "$LAB_ROOT/install/03-kubernetes-packages.sh"
 if [[ $role == worker ]]; then
   bash "$LAB_ROOT/install/join-worker.sh"
   exit
 fi
-echo "[4/5] Initialize control plane"
+echo "[4/6] Initialize control plane"
 bash "$LAB_ROOT/install/04-control-plane.sh"
-echo "[5/5] Install Calico and wait for readiness"
+echo "[5/6] Install Calico and wait for readiness"
 bash "$LAB_ROOT/install/05-calico.sh"
+echo "[6/6] Configure kubectl Bash completion"
+bash "$LAB_ROOT/install/06-cli.sh"
 bash "$LAB_ROOT/manage-kubernetes.sh" status
 )
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

@@ -5,7 +5,6 @@ trap 'printf "Lab command failed at %s:%s\n" "${BASH_SOURCE[0]}" "$LINENO" >&2' 
 LAB_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$LAB_ROOT/lab.conf"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
-LAB_USER=${SUDO_USER:-$(id -un)}
 LAB_HOME=$(getent passwd "$LAB_USER" | cut -d: -f6)
 die() { echo "$*" >&2; exit 1; }
 require_root() { [[ $EUID == 0 ]] || die "Run with sudo."; }
@@ -105,6 +104,19 @@ preflight() {
   check_network "$1"
 }
 
+# Wait for known core workloads, not arbitrary experiment Pods.
+wait_core_networking() {
+  local workload
+  for workload in daemonset/calico-node deployment/calico-kube-controllers deployment/calico-webhooks deployment/coredns daemonset/kube-proxy; do
+    if ! k -n kube-system rollout status "$workload" --timeout="$WAIT_TIMEOUT"; then
+      echo "Core workload not ready: $workload" >&2
+      k -n kube-system get pods -o wide || true
+      k -n kube-system get events --sort-by=.lastTimestamp || true
+      return 1
+    fi
+  done
+}
+
 # Check representative sensitive API actions without reading any resources.
 check_anonymous_rbac() {
   local result action
@@ -162,13 +174,38 @@ download_repository_key() (
   mv -f -- "$temp/keyring.gpg" "$destination"
 )
 
-configure_kubernetes_repo() {
+# Same official URL for the signing key and APT source; avoid divergent paths.
+kubernetes_repo_url() {
   local minor=$1
   [[ $minor =~ ^v1\.[0-9]+$ ]] || die "Invalid Kubernetes minor."
+  printf 'https://pkgs.k8s.io/core:/stable:/%s/deb' "$minor"
+}
+configure_kubernetes_repo() {
+  local repo
+  repo=$(kubernetes_repo_url "$1")
   install -d -m 0755 /etc/apt/keyrings
-  download_repository_key "https://pkgs.k8s.io/core:/stable:${minor}/deb/Release.key" /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-  printf 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/%s/deb/ /\n' "$minor" >/etc/apt/sources.list.d/kubernetes.list
+  download_repository_key "$repo/Release.key" /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+  printf 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] %s/ /\n' "$repo" >/etc/apt/sources.list.d/kubernetes.list
   apt-get update
+}
+
+# Can run before Make or Python is present. Never starts Kubernetes.
+install_prerequisite_tools() {
+  local package
+  local -a missing=()
+  need apt-get dpkg-query
+  for package in "${PREREQUISITE_PACKAGES[@]}"; do
+    if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -qx 'install ok installed'; then
+      missing+=("$package")
+    fi
+  done
+  if (( ${#missing[@]} )); then
+    apt-get update
+    apt-get install -y "${missing[@]}"
+  else
+    echo "Prerequisite packages already installed."
+  fi
+  need make python3 curl gpg ip jq free modprobe
 }
 
 upgrade_target() {

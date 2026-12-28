@@ -37,11 +37,13 @@ jq -e --arg cidr "$POD_CIDR" '(.items | length > 0) and all(.items[]; .spec.cidr
   die "Calico pool missing or does not match POD_CIDR."
 if [[ $CLUSTER_MODE == single-node ]]; then
   k wait --for=condition=Ready node/"$NODE_NAME" --timeout="$WAIT_TIMEOUT"
-  k -n kube-system rollout status deployment/coredns --timeout="$WAIT_TIMEOUT"
-  k -n kube-system rollout status daemonset/kube-proxy --timeout="$WAIT_TIMEOUT"
-  k -n kube-system rollout status deployment/calico-kube-controllers --timeout="$WAIT_TIMEOUT"
+  wait_core_networking
+  k -n kube-system wait --for=condition=Ready --timeout="$WAIT_TIMEOUT" \
+    "pod/kube-apiserver-$NODE_NAME" "pod/kube-controller-manager-$NODE_NAME" \
+    "pod/kube-scheduler-$NODE_NAME" "pod/etcd-$NODE_NAME"
+  echo "Core Kubernetes and Calico workloads ready."
 else
-  echo "After adding an eligible worker, run make test to verify CoreDNS."
+  echo "After adding an eligible worker, run make test to verify core networking, including Calico webhooks."
 fi
 check_anonymous_rbac
 )

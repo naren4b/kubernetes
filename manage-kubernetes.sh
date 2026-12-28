@@ -109,6 +109,7 @@ done < <(ip -o link show | awk -F': ' '{print $2}' | cut -d@ -f1)
 rm -f "$LAB_STATE_DIR/owned" "$LAB_STATE_DIR/role" "$LAB_STATE_DIR/kubeconfig.sha256" "$LAB_STATE_DIR/kubeconfig.user"
 echo "Local cluster reset. Packages, images, host settings and possible local volume data retained."
 echo "Firewall rules may remain. No host-wide firewall flush. Reset other nodes separately."
+echo "For the original Ubuntu state, restore the clean pre-install VM snapshot through your infrastructure tools."
 )
 
 join_token() (

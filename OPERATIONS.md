@@ -6,6 +6,16 @@ Use a dedicated Ubuntu host. The installer modifies swap, containerd configurati
 
 Reset is local: it retains packages, images and possibly local volume data and stale kube-proxy rules. On multi-node clusters, drain and delete workers from the control plane and reset each separately before resetting the control plane. Preserve redacted evidence before reset; restore a clean machine snapshot manually for a pristine baseline.
 
+## Reset and restore
+
+Before installation, use your VM platform to capture a clean Ubuntu snapshot (or record the original VM image). Keep it separate from the experiment and protect it as infrastructure data. Save any evidence outside the VM before restoring it.
+
+- `make reset CONFIRM=yes` (or `sudo bash manage-kubernetes.sh reset --yes`) removes owned local Kubernetes state. It does not remove every installed package, image, host setting, firewall rule or persistent volume.
+- `make reinstall CONFIRM=yes` resets and recreates Kubernetes on the same VM; it does not restore the OS to its starting point.
+- To return to the exact pre-install VM state, restore the clean snapshot through the infrastructure owner, including any relevant disks. If there is no snapshot, recreate from the original VM image. Verify the resulting hostname, IP, SSH access and expected storage state before installing again.
+
+VM rollback is platform-specific and not performed by these scripts. Never assume an existing cluster reset is equivalent to a VM rollback.
+
 ## Upgrade an owned single-node cluster
 
 The upgrade is in place, not a reinstall. It uses kubeadm and the Kubernetes APT repository. Expect downtime because there is only one node.

@@ -1,6 +1,6 @@
 # Kubernetes lab on Ubuntu
 
-Designed for a **fresh Ubuntu 24.04 VM**. Install a working single-node Kubernetes cluster, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included.
+Designed for a **fresh Ubuntu 24.04 VM**. Install a working single-node Kubernetes cluster, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included. For repeatable VM restoration, take a clean pre-install snapshot using your infrastructure tools.
 
 ## Quick start
 
@@ -28,11 +28,16 @@ The installer sets up containerd, Kubernetes and Calico. It waits for the node a
 | Troubleshooting | `sudo bash manage-kubernetes.sh troubleshoot` |
 | Security inspection | `sudo bash manage-kubernetes.sh security` |
 | DNS and Service test | `sudo bash manage-kubernetes.sh test` |
+| Reset Kubernetes only | `make reset CONFIRM=yes` |
 | Reuse the same VM | `sudo bash manage-kubernetes.sh reinstall --yes` |
 | Upgrade in place | `sudo bash upgrade-kubernetes.sh 1.36.9-1.1 --yes` |
 
-Reinstall destroys local cluster state. The upgrade version is an example; use an exact available version, take backups and review compatibility before upgrading. Neither operation is needed for a new VM.
+Reset and reinstall destroy local cluster state, not all changes to Ubuntu. To return the VM to its original state, restore the pre-install snapshot (or recreate the VM from its original image) outside this repository. The upgrade version is an example; use an exact available version, take backups and review compatibility before upgrading. Neither operation is needed for a new VM.
 
 See [OPERATIONS.md](OPERATIONS.md) for reset, upgrade, recovery and optional worker nodes. `make help` lists equivalent shortcuts; `make check` runs offline checks. Application and add-on experiments belong in [learn/kubernetes](https://github.com/naren4b/learn/tree/main/kubernetes).
+
+## AI advisor
+
+[AGENTS.md](AGENTS.md) defines the Kubernetes Lab Advisor for a coding agent working in this repository. Ask it to plan, inspect, troubleshoot or advise on any experiment. No autonomous service is installed.
 
 Live installation and upgrade verification remain pending.

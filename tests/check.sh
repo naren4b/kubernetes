@@ -12,6 +12,7 @@ done
 if bash upgrade-kubernetes.sh 1.36.9-1.1; then echo 'Upgrade accepted without confirmation'; exit 1; fi
 if make upgrade CONFIRM=no UPGRADE_PACKAGE_VERSION=1.36.9-1.1 >/dev/null 2>&1; then echo 'Make upgrade accepted without confirmation'; exit 1; fi
 if make upgrade CONFIRM=yes UPGRADE_PACKAGE_VERSION= >/dev/null 2>&1; then echo 'Make upgrade accepted without version'; exit 1; fi
+if make reset CONFIRM=no >/dev/null 2>&1; then echo 'Make reset accepted without confirmation'; exit 1; fi
 if make destroy CONFIRM=no >/dev/null 2>&1; then echo 'Make destroy accepted without confirmation'; exit 1; fi
 if make reinstall CONFIRM=no >/dev/null 2>&1; then echo 'Make reinstall accepted without confirmation'; exit 1; fi
 NODE_IP=192.0.2.5 HTTP_HOST_PORT=8080 bash -c 'source lab.conf; [[ $NODE_IP == 192.0.2.5 && $HTTP_HOST_PORT == 8080 && $CLUSTER_MODE == single-node ]]'
@@ -24,6 +25,7 @@ for version in 1.36.8-1.1 1.36.7-1.1 1.35.9-1.1 1.38.0-1.1 1.37.0 1.37.0-rc.1 la
 done
 for target in install cluster worker join-token status test security troubleshoot restart; do make -n "$target" >/dev/null; done
 make -n upgrade CONFIRM=yes UPGRADE_PACKAGE_VERSION=1.36.9-1.1 >/dev/null
+make -n reset CONFIRM=yes >/dev/null
 make -n destroy CONFIRM=yes >/dev/null
 make -n reinstall CONFIRM=yes >/dev/null
 # Mock installation steps to verify dispatch without root, APT or kubeadm.

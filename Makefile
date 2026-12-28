@@ -3,9 +3,9 @@ SHELL := /bin/bash
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 SUDO := $(if $(filter 0,$(shell id -u)),,sudo)
 .DEFAULT_GOAL := help
-.PHONY: help install cluster upgrade worker join-token status test security troubleshoot restart destroy reinstall check
+.PHONY: help install cluster upgrade worker join-token status test security troubleshoot restart reset destroy reinstall check
 help:
-	@printf '%s\n' 'install (alias: cluster) | upgrade | worker | join-token' 'status | test | security | troubleshoot | restart | destroy | reinstall | check' 'Upgrade: make upgrade UPGRADE_PACKAGE_VERSION=<exact-version> CONFIRM=yes' 'Destructive targets require CONFIRM=yes.'
+	@printf '%s\n' 'install (alias: cluster) | upgrade | worker | join-token' 'status | test | security | troubleshoot | restart | reset | reinstall | check' 'Upgrade: make upgrade UPGRADE_PACKAGE_VERSION=<exact-version> CONFIRM=yes' 'Destructive targets require CONFIRM=yes.'
 install cluster:
 	$(SUDO) bash "$(ROOT)/install-kubernetes.sh"
 upgrade:
@@ -17,8 +17,8 @@ join-token:
 	$(SUDO) bash "$(ROOT)/manage-kubernetes.sh" join-token
 status test security troubleshoot restart:
 	$(SUDO) bash "$(ROOT)/manage-kubernetes.sh" $@
-destroy reinstall:
+reset destroy reinstall:
 	@test "$(CONFIRM)" = yes || { echo 'Destructive action: use CONFIRM=yes'; exit 2; }
-	$(SUDO) bash "$(ROOT)/manage-kubernetes.sh" $(if $(filter destroy,$@),reset,reinstall) --yes
+	$(SUDO) bash "$(ROOT)/manage-kubernetes.sh" $(if $(filter reset destroy,$@),reset,reinstall) --yes
 check:
 	bash "$(ROOT)/tests/check.sh"

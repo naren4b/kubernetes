@@ -7,20 +7,22 @@ Designed for a **fresh Ubuntu 24.04 or 26.04 LTS VM**. Install a standard kubead
 ```bash
 git clone https://github.com/naren4b/kubernetes.git
 cd kubernetes
+sudo bash install.sh
 sudo make install
 kubectl get nodes
 ```
 
-If Make is absent, install it with `sudo apt-get install -y make` after updating APT, or use `sudo bash install-kubernetes.sh`.
+The standalone `install.sh` checks the VM and installs missing prerequisite tools, including Make, Python, curl and GPG. It does not initialize Kubernetes or change kernel settings. You can also use `sudo bash install-kubernetes.sh`, which ensures the prerequisites during the prepare stage.
 
 The installer sets up containerd, Kubernetes and Calico. It waits for the node and core networking components to be ready and checks representative anonymous API permissions. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
 
 ## Installation stages and logs
 
-`make install` runs these files in order:
+Run the pre-check first on a fresh VM. Then `make install` runs the five numbered files in order:
 
 | Target | Script |
 | --- | --- |
+| sudo bash install.sh (or make prereq) | install.sh (host and tools only) |
 | make prepare | install/01-prepare-os.sh |
 | make runtime | install/02-containerd.sh |
 | make packages | install/03-kubernetes-packages.sh |

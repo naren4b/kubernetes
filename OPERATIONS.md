@@ -2,6 +2,8 @@
 
 ## Before installation
 
+Run `sudo bash install.sh` on a fresh VM before using Make. It checks root access, the supported Ubuntu release, existing Kubernetes state, host resources, network addresses and CIDR overlap, and installs missing basic tools. It writes a 00-pre-check log; it does not initialize Kubernetes or alter kernel settings. If all prerequisite packages are already installed, it skips APT changes. The prepare stage also ensures the tools for users of the direct Bash installer.
+
 Use a dedicated Ubuntu 24.04 or 26.04 LTS host. Ubuntu 26.04 ships containerd 2.x; the installer checks the containerd configuration and CRI readiness. Kubeadm's kernel and system preflight checks remain enabled. If a required kernel module or package is unavailable, investigate the VM image rather than skipping those checks. The installer modifies swap, containerd configuration and kernel settings. It warns about active UFW because it may interfere with Kubernetes and Calico. It does not disable or configure UFW or external firewall rules. Kube-proxy and Calico program their own rules for cluster traffic as designed. Required internal traffic must work; an external port blocked by infrastructure does not itself block installation. Pod and Service CIDRs must not overlap each other or host routes. The API hostname must resolve only to the selected local IPv4 address. The installer does not open or flush infrastructure or host firewall rules. Reinstall retains the installed patch within the selected minor unless you set an exact matching K8S_PACKAGE_VERSION.
 
 Reset is local: it retains packages, images and possibly local volume data and stale kube-proxy rules. On multi-node clusters, drain and delete workers from the control plane and reset each separately before resetting the control plane. Preserve redacted evidence before reset; restore a clean machine snapshot manually for a pristine baseline.
@@ -106,7 +108,7 @@ make logs
 sudo ls -lt /var/log/kubernetes-lab/
 ```
 
-After a signing-key download failure, inspect the HTTP status and effective URL in the packages-stage log. The installer uses the official signed Kubernetes APT repository and preserves the previous keyring if download or parsing fails. It does not trust unsigned packages or bypass TLS. A persistent HTTP 403 must be investigated at the repository/CDN or network level. Check Release.key and InRelease for the configured minor before retrying.
+After a signing-key download failure, inspect the HTTP status and effective URL in the packages-stage log. The installer uses the official signed Kubernetes APT repository and preserves the previous keyring if download or parsing fails. It does not trust unsigned packages or bypass TLS. A persistent HTTP 403 must be investigated at the repository/CDN or network level. Check Release.key and InRelease for the configured minor before retrying. The official path contains a slash after stable:, for example https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key. The key URL and APT source are now derived from the same base URL to prevent a mismatch.
 
 For a failure before kubeadm init, rerun the failed stage then the remaining stages in order using the same lab.conf and overrides. Never rerun control-plane initialization on an existing or partial cluster; inspect and recover it instead. The CNI stage verifies ownership and can be rerun on a ready owned API if the configured pool is unchanged.
 

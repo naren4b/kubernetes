@@ -2,7 +2,8 @@
 # Offline checks. No cluster install, upgrade, reset or host changes.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
-for script in *.sh lab.conf lib/*.sh tests/*.sh; do bash -n "$script"; done
+for script in *.sh lab.conf lib/*.sh tests/*.sh install/*.sh; do bash -n "$script"; done
+for stage in install/*.sh; do (source "$stage"; type stage_main >/dev/null); done
 bash install-kubernetes.sh help
 bash manage-kubernetes.sh help
 for action in reset reinstall unsupported; do
@@ -47,7 +48,7 @@ if (k() { return 1; }; check_anonymous_rbac); then echo 'Missing API result acce
 for version in 1.36.8-1.1 1.36.7-1.1 1.35.9-1.1 1.38.0-1.1 1.37.0 1.37.0-rc.1 latest; do
   if upgrade_target v1.36.8 "$version"; then echo "Invalid upgrade accepted: $version"; exit 1; fi
 done
-for target in install cluster worker join-token status test security troubleshoot restart; do make -n "$target" >/dev/null; done
+for target in install cluster worker join-token status test security troubleshoot restart prepare runtime packages control-plane cni logs; do make -n "$target" >/dev/null; done
 make -n upgrade CONFIRM=yes UPGRADE_PACKAGE_VERSION=1.36.9-1.1 >/dev/null
 make -n reset CONFIRM=yes >/dev/null
 make -n destroy CONFIRM=yes >/dev/null
@@ -61,15 +62,48 @@ make -n reinstall CONFIRM=yes >/dev/null
   CLUSTER_MODE=single-node
   require_root() { :; }
   require_os() { :; }
-  prepare_os() { echo prepare >> "$tmp/steps"; }
-  configure_containerd() { echo runtime >> "$tmp/steps"; }
-  install_packages() { echo packages >> "$tmp/steps"; }
-  init_control_plane() { echo control-plane >> "$tmp/steps"; }
-  install_calico() { echo calico >> "$tmp/steps"; }
-  check_anonymous_rbac() { echo security >> "$tmp/steps"; }
-  bash() { [[ $1 == "$LAB_ROOT/manage-kubernetes.sh" && $2 == status ]] && echo status >> "$tmp/steps"; }
+  bash() {
+    case "$1" in
+      "$LAB_ROOT/install/01-prepare-os.sh") [[ $2 == control-plane ]] && echo prepare >> "$tmp/steps" ;;
+      "$LAB_ROOT/install/02-containerd.sh") echo runtime >> "$tmp/steps" ;;
+      "$LAB_ROOT/install/03-kubernetes-packages.sh") echo packages >> "$tmp/steps" ;;
+      "$LAB_ROOT/install/04-control-plane.sh") echo control-plane >> "$tmp/steps" ;;
+      "$LAB_ROOT/install/05-calico.sh") echo calico >> "$tmp/steps" ;;
+      "$LAB_ROOT/manage-kubernetes.sh") [[ $2 == status ]] && echo status >> "$tmp/steps" ;;
+      *) return 1 ;;
+    esac
+  }
   main
-  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncalico\nsecurity\nstatus')" ]]
+  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncalico\nstatus')" ]]
+
+)
+# Verify real log tee/exit behavior with an isolated fixture, not a VM stage.
+(
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  INSTALL_LOG_DIR="$tmp/logs"
+  require_root() { :; }
+  require_os() { :; }
+  printf '%s\n' 'stage_main() { echo fixture-success; }' > "$tmp/success.sh"
+  printf '%s\n' 'stage_main() { echo fixture-error >&2; false; echo must-not-run; }' > "$tmp/failure.sh"
+  run_logged_stage sample-ok "$tmp/success.sh"
+  if run_logged_stage sample-error "$tmp/failure.sh"; then echo 'Failed stage reported success'; exit 1; fi
+  grep -q 'fixture-success' "$tmp"/logs/sample-ok-*.log
+  grep -q 'fixture-error' "$tmp"/logs/sample-error-*.log
+  grep -q 'Stage failed (exit 1)' "$tmp"/logs/sample-error-*.log
+  if grep -q must-not-run "$tmp"/logs/sample-error-*.log; then echo 'Stage did not stop on error'; exit 1; fi
+  [[ $(stat -c %a "$tmp/logs") == 700 ]]
+  for log in "$tmp"/logs/*.log; do [[ $(stat -c %a "$log") == 600 ]]; done
+)
+# A denied download must not call GPG or overwrite a previously trusted key.
+(
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  printf 'existing-key' > "$tmp/key.gpg"
+  curl() { return 22; }
+  gpg() { touch "$tmp/gpg-called"; return 1; }
+  if download_repository_key https://pkgs.k8s.io/example "$tmp/key.gpg"; then echo 'HTTP error accepted'; exit 1; fi
+  [[ ! -e "$tmp/gpg-called" && $(cat "$tmp/key.gpg") == existing-key ]]
 )
 [[ ! -d addons && ! -d labs && ! -d bootstrap && ! -d operations ]]
 echo 'Offline lifecycle checks passed.'

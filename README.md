@@ -7,11 +7,29 @@ Designed for a **fresh Ubuntu 24.04 or 26.04 LTS VM**. Install a standard kubead
 ```bash
 git clone https://github.com/naren4b/kubernetes.git
 cd kubernetes
-sudo bash install-kubernetes.sh
+sudo make install
 kubectl get nodes
 ```
 
+If Make is absent, install it with `sudo apt-get install -y make` after updating APT, or use `sudo bash install-kubernetes.sh`.
+
 The installer sets up containerd, Kubernetes and Calico. It waits for the node and core networking components to be ready and checks representative anonymous API permissions. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
+
+## Installation stages and logs
+
+`make install` runs these files in order:
+
+| Target | Script |
+| --- | --- |
+| make prepare | install/01-prepare-os.sh |
+| make runtime | install/02-containerd.sh |
+| make packages | install/03-kubernetes-packages.sh |
+| make control-plane | install/04-control-plane.sh |
+| make cni | install/05-calico.sh |
+
+Each stage writes its own timestamped root-only log in /var/log/kubernetes-lab/ and stops on failure. Run `make logs` to list them. For a failed package download, fix repository connectivity, then run `make packages`, `make control-plane` and `make cni` in order if the control plane has not yet been initialized. Use the same configuration and sudo login user across stages.
+
+Review and redact the failed stage log before sharing it with the advisor. No raw logs or credentials go into Git.
 
 ## Prerequisites
 

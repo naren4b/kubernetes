@@ -99,15 +99,64 @@ preflight() {
   fresh_node
   report_host_resources "$1" "$(nproc)" "$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)" "$(df -Pk / | awk 'NR==2 {print int($4/1048576)}')"
   if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
-    echo "Warning: active UFW may interfere with Kubernetes and Calico traffic. Network rules are managed externally." >&2
+    echo "Warning: active UFW may interfere with Kubernetes and CNI traffic. Network rules are managed externally." >&2
   fi
   check_network "$1"
 }
 
 # Wait for known core workloads, not arbitrary experiment Pods.
+# Keep provider selection separate from the installed cluster's actual CNI.
+validate_cni() {
+  case "$1" in
+    calico) ;;
+    cilium) [[ $2 == v1.35 || $2 == v1.36 ]] ||
+      die "Pinned Cilium $CILIUM_VERSION is validated for Kubernetes v1.35/v1.36; select CNI=calico for $2." ;;
+    *) die "Choose CNI=cilium or CNI=calico." ;;
+  esac
+}
+detect_cni() {
+  local workloads provider
+  workloads=$(k -n kube-system get daemonsets -o json) || die "Cannot inspect installed CNI."
+  provider=$(jq -er '[.items[].metadata.name | select(. == "calico-node" or . == "cilium")] |
+    if length > 1 then error("Both CNIs detected; refusing mixed installation")
+    elif length == 0 then "none" elif .[0] == "calico-node" then "calico" else "cilium" end' <<<"$workloads") ||
+    die "Cannot determine installed CNI."
+  printf '%s\n' "$provider"
+}
+resolve_cni() {
+  local found recorded=""
+  found=$(detect_cni) || return 1
+  if [[ -f $LAB_STATE_DIR/cni ]]; then
+    recorded=$(cat "$LAB_STATE_DIR/cni")
+    [[ $recorded == calico || $recorded == cilium ]] || die "Invalid lab CNI marker."
+    [[ $found == none || $found == "$recorded" ]] || die "Installed CNI differs from lab marker."
+  fi
+  if [[ -n $recorded ]]; then found=$recorded; fi
+  if [[ $found == none ]]; then found=$CNI; fi
+  [[ -z $CNI_REQUESTED || $CNI_REQUESTED == "$found" ]] ||
+    die "Cannot change an existing cluster CNI; use a fresh VM."
+  printf '%s\n' "$found"
+}
+require_cni_provider() {
+  local provider version
+  provider=$(resolve_cni) || return 1
+  [[ $provider == "$1" ]] || die "Selected CNI is $provider, not $1. Use a fresh VM to switch."
+  version=$(k version -o json | jq -er '.serverVersion.gitVersion') || die "Cannot inspect Kubernetes version."
+  validate_cni "$provider" "${version%.*}"
+  printf '%s\n' "$provider" >"$LAB_STATE_DIR/cni"
+}
+
 wait_core_networking() {
-  local workload
-  for workload in daemonset/calico-node deployment/calico-kube-controllers deployment/calico-webhooks deployment/coredns daemonset/kube-proxy; do
+  local workload provider
+  local -a workloads
+  provider=$(detect_cni) || return 1
+  case "$provider" in
+    calico) workloads=(daemonset/calico-node deployment/calico-kube-controllers deployment/calico-webhooks) ;;
+    cilium) workloads=(daemonset/cilium deployment/cilium-operator) ;;
+    *) die "No supported CNI found." ;;
+  esac
+  workloads+=(deployment/coredns daemonset/kube-proxy)
+  for workload in "${workloads[@]}"; do
     if ! k -n kube-system rollout status "$workload" --timeout="$WAIT_TIMEOUT"; then
       echo "Core workload not ready: $workload" >&2
       k -n kube-system get pods -o wide || true

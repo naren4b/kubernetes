@@ -85,6 +85,11 @@ status
 reset_cluster() (
 require_root; require_os; require_owned
 [[ ${1:-} == --yes ]] || die "Reset destroys local cluster state; use --yes."
+# Do not leave Cilium BPF state behind or switch provider on a reused host.
+if [[ -f $LAB_STATE_DIR/cni && $(cat "$LAB_STATE_DIR/cni") == cilium ]] ||
+   compgen -G '/etc/cni/net.d/*cilium*' >/dev/null; then
+  die "Cilium reset is not automated. Restore the clean VM snapshot or use a fresh VM."
+fi
 # Existing legacy ownership markers lack a role/user record.
 owner=$LAB_USER
 if [[ -f $LAB_STATE_DIR/kubeconfig.user ]]; then
@@ -108,7 +113,7 @@ while IFS= read -r iface; do
   ip link delete "$iface"
 done < <(ip -o link show | awk -F': ' '{print $2}' | cut -d@ -f1)
 reset_api_endpoint
-rm -f "$LAB_STATE_DIR/owned" "$LAB_STATE_DIR/role" "$LAB_STATE_DIR/kubeconfig.sha256" "$LAB_STATE_DIR/kubeconfig.user"
+rm -f "$LAB_STATE_DIR/cni" "$LAB_STATE_DIR/owned" "$LAB_STATE_DIR/role" "$LAB_STATE_DIR/kubeconfig.sha256" "$LAB_STATE_DIR/kubeconfig.user"
 echo "Local cluster reset. Packages, images, host settings and possible local volume data retained."
 echo "Firewall rules may remain. No host-wide firewall flush. Reset other nodes separately."
 echo "For the original Ubuntu state, restore the clean pre-install VM snapshot through your infrastructure tools."

@@ -40,6 +40,16 @@ main() {
     }
     printf 'Selected API host: %s\n' "$api_hostname"
   fi
+  local provider="${CNI:-}"
+  if [[ -z $provider && -t 0 ]]; then
+    read -r -p "CNI [cilium] (cilium/calico): " provider || return 1
+  fi
+  provider=${provider:-cilium}
+  case "$provider" in
+    calico) ;;
+    cilium) [[ $minor != v1.37 ]] || { echo "Cilium is not validated on v1.37; use CNI=calico." >&2; return 2; } ;;
+    *) echo "Choose CNI=cilium or CNI=calico." >&2; return 2 ;;
+  esac
   if (( EUID != 0 )); then
     command -v sudo >/dev/null || { echo 'sudo is required.' >&2; return 1; }
     elevate=(sudo)
@@ -56,6 +66,7 @@ main() {
   settings=("LAB_USER=$admin_user" "CLUSTER_MODE=single-node")
   [[ -z $minor ]] || settings+=("K8S_MINOR=$minor")
   [[ -z $api_hostname ]] || settings+=("API_SERVER_HOSTNAME=$api_hostname")
+  settings+=("CNI=$provider")
   [[ -z ${K8S_PACKAGE_VERSION:-} ]] || settings+=("K8S_PACKAGE_VERSION=$K8S_PACKAGE_VERSION")
   [[ -z ${NODE_IP:-} ]] || settings+=("NODE_IP=$NODE_IP")
   [[ -z ${WAIT_TIMEOUT:-} ]] || settings+=("WAIT_TIMEOUT=$WAIT_TIMEOUT")

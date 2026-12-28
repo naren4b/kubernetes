@@ -10,6 +10,8 @@ node=$(jq -er '.items | select(length == 1) | .[0] | select(.metadata.labels | h
 jq -e '.items[0].status.conditions | any(.type == "Ready" and .status == "True")' <<<"$nodes" >/dev/null || die "Node is not Ready."
 current=$(k version -o json | jq -er '.serverVersion.gitVersion')
 target=$(upgrade_target "$current" "$package")
+provider=$(detect_cni)
+validate_cni "$provider" "${target%.*}"
 # Refuse partial upgrades or mismatched packages before changing the repository.
 installed=$(dpkg-query -W -f='${Version}' kubeadm)
 for component in kubeadm kubelet kubectl; do
@@ -18,10 +20,7 @@ done
 [[ $installed == "${current#v}-"* && $(kubeadm version -o short) == "$current" ]] || die "Current API and kubeadm versions differ."
 [[ $(jq -r '.items[0].status.nodeInfo.kubeletVersion' <<<"$nodes") == "$current" ]] || die "Current kubelet and API versions differ."
 [[ -f /etc/kubernetes/manifests/etcd.yaml ]] || die "External etcd is not supported."
-k -n kube-system rollout status deployment/coredns --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status daemonset/kube-proxy --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status daemonset/calico-node --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status deployment/calico-kube-controllers --timeout="$WAIT_TIMEOUT"
+wait_core_networking
 echo "Upgrade $current to $target. Single-node workloads will be interrupted."
 echo "Confirm a VM/data backup and target CNI compatibility before running this command."
 # Check drain blockers without evicting workloads.
@@ -43,10 +42,7 @@ systemctl restart kubelet
 k wait --for="jsonpath={.status.nodeInfo.kubeletVersion}=$target" "node/$node" --timeout="$WAIT_TIMEOUT"
 k wait --for=condition=Ready "node/$node" --timeout="$WAIT_TIMEOUT"
 k uncordon "$node"
-k -n kube-system rollout status deployment/coredns --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status daemonset/kube-proxy --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status daemonset/calico-node --timeout="$WAIT_TIMEOUT"
-k -n kube-system rollout status deployment/calico-kube-controllers --timeout="$WAIT_TIMEOUT"
+wait_core_networking
 [[ $(k version -o json | jq -er '.serverVersion.gitVersion') == "$target" ]] || die "API version mismatch."
 # Only refresh an unmodified kubeconfig owned by this installer.
 if [[ -f $LAB_STATE_DIR/kubeconfig.user && -f $LAB_STATE_DIR/kubeconfig.sha256 ]]; then

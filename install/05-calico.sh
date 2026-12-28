@@ -53,10 +53,15 @@ EOF
 
 stage_main() (
 require_root; require_api; need curl jq python3 openssl base64
+require_cni_provider calico
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 base="https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests"
-for manifest in calico-v3-crds.yaml calico.yaml; do
+crd_manifest=calico-v3-crds.yaml
+if [[ $(k version -o json | jq -er '.serverVersion.gitVersion') == v1.35.* ]]; then
+  crd_manifest=calico-v3-crds-v1beta1.yaml
+fi
+for manifest in "$crd_manifest" calico.yaml; do
   curl -fsSL --retry 3 "$base/$manifest" -o "$tmp/$manifest"
 done
 python3 - "$tmp/calico.yaml" "$POD_CIDR" <<'PYCODE'
@@ -78,7 +83,7 @@ if k get crd ippools.crd.projectcalico.org >/dev/null 2>&1; then
   jq -e --arg cidr "$POD_CIDR" 'all(.items[]; .spec.cidr == $cidr)' <<<"$existing" >/dev/null ||
     die "Existing Calico IP pool differs; reset cluster rather than changing a live pool."
 fi
-k apply --server-side --field-manager=kubectl -f "$tmp/calico-v3-crds.yaml"
+k apply --server-side --field-manager=kubectl -f "$tmp/$crd_manifest"
 k apply -f "$tmp/calico.yaml"
 ensure_calico_webhook_tls
 k wait --for=condition=Established crd/ippools.crd.projectcalico.org --timeout="$WAIT_TIMEOUT"

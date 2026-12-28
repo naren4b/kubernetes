@@ -1,5 +1,5 @@
-# Kubernetes learning instructions
+# Kubernetes lifecycle instructions
 
-This is the standalone public Kubernetes lab repository. Keep native Kubernetes lab material in this repository. Preserve private control-plane configuration in its owning repository, not here. Continue from CHECKPOINT.md. Preserve previous results. Use simple English, Mermaid and practical Linux-level exercises.
+This public repository owns native Kubernetes installation, upgrades, security inspection, troubleshooting and local lifecycle operations on existing Ubuntu hosts. Learning exercises and optional add-ons belong in naren4b/learn under kubernetes/.
 
-Record actual versions, commands and observed results. Never mark an exercise complete without evidence. Do not commit kubeconfigs, keys, tokens, secrets or unredacted sensitive logs. Do not execute host changes or provision paid infrastructure without explicit approval. Use task branches and owner-reviewed PRs. Separate single-node learning from multi-node and production hardening.
+Keep defaults minimal and configurations at the top in lab.conf. Preserve single-node defaults, optional manual workers and explicit destructive confirmation. Keep security checks read-only unless the owner approves a specific change. Never commit kubeconfigs, keys, tokens, secrets or unredacted logs. Do not execute host changes or provision paid infrastructure without explicit approval. Use task branches and owner-reviewed PRs. Record actual tests and distinguish offline checks from live validation.

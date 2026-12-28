@@ -1,22 +1,21 @@
-# Run from kubernetes/. Configuration: lab.conf; sudo make VAR=value target for overrides.
+# Configuration: lab.conf. Use sudo make VAR=value target for overrides.
 SHELL := /bin/bash
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 SUDO := $(if $(filter 0,$(shell id -u)),,sudo)
 .DEFAULT_GOAL := help
-.PHONY: help cluster worker join-token cli helm storage ingress gateway cert-manager status test restart destroy reinstall check
+.PHONY: help install cluster upgrade worker join-token status test security troubleshoot restart destroy reinstall check
 help:
-	@printf '%s\n' 'cluster worker join-token cli helm storage ingress gateway cert-manager' 'status test restart destroy reinstall check' 'Destructive targets require CONFIRM=yes.'
-cluster:
-	$(SUDO) bash "$(ROOT)/bootstrap/cluster.sh" install
+	@printf '%s\n' 'install (alias: cluster) | upgrade | worker | join-token' 'status | test | security | troubleshoot | restart | destroy | reinstall | check' 'Upgrade: make upgrade UPGRADE_PACKAGE_VERSION=<exact-version> CONFIRM=yes' 'Destructive targets require CONFIRM=yes.'
+install cluster:
+	$(SUDO) bash "$(ROOT)/install-kubernetes.sh"
+upgrade:
+	@test "$(CONFIRM)" = yes && test -n "$(UPGRADE_PACKAGE_VERSION)" || { echo 'Set UPGRADE_PACKAGE_VERSION and CONFIRM=yes after backing up'; exit 2; }
+	$(SUDO) bash "$(ROOT)/upgrade-kubernetes.sh" "$(UPGRADE_PACKAGE_VERSION)" --yes
 worker:
 	$(SUDO) bash "$(ROOT)/bootstrap/cluster.sh" worker
 join-token:
 	$(SUDO) bash "$(ROOT)/operations/join-token.sh"
-cli:
-	bash "$(ROOT)/addons/cli.sh"
-helm storage ingress gateway cert-manager:
-	$(SUDO) bash "$(ROOT)/addons/$@.sh"
-status test restart:
+status test security troubleshoot restart:
 	$(SUDO) bash "$(ROOT)/operations/$@.sh"
 destroy reinstall:
 	@test "$(CONFIRM)" = yes || { echo 'Destructive action: use CONFIRM=yes'; exit 2; }

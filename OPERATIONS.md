@@ -101,7 +101,7 @@ Reference: [Kubernetes security checklist](https://kubernetes.io/docs/concepts/s
 
 ## Remote API access
 
-For a fresh EC2 lab, pass the actual EC2 public IPv4 address to the bootstrap or set API_SERVER_HOSTNAME to the public nip.io name. A bare IPv4 value is converted to its nip.io hostname. NODE_IP remains the private local interface address. The pre-check permits the public name only when DNS returns its matching routable IPv4 address (or it already resolves to the local node). The control-plane stage creates a managed /etc/hosts entry if needed, before kubeadm init. Kubeadm uses the hostname in controlPlaneEndpoint and certificate SAN; the API server advertises the private node IP. Reset removes only the exact managed line. Existing conflicting host entries are never overwritten. If the managed line was edited, reset preserves the line and ownership record for manual review. Check the mapping after reboot if your VM image lets cloud-init manage /etc/hosts.
+For a fresh EC2 lab, pass the actual EC2 public IPv4 address to the bootstrap or set API_SERVER_HOSTNAME to the public nip.io name. A bare IPv4 value is converted to its nip.io hostname. NODE_IP remains the private local interface address. The pre-check permits the public name only when DNS returns its matching routable IPv4 address (or it already resolves to the local node). The control-plane stage creates a managed /etc/hosts entry if needed, before kubeadm init. Kubeadm uses the hostname in controlPlaneEndpoint and certificate SAN, plus the matching IPv4 address as an additional certificate SAN. The API server advertises the private node IP. Reset removes only the exact managed line. Existing conflicting host entries are never overwritten. If the managed line was edited, reset preserves the line and ownership record for manual review. Check the mapping after reboot if your VM image lets cloud-init manage /etc/hosts.
 
 On the local machine, use the actual EC2 public IP, your approved SSH key and a separate kubeconfig:
 
@@ -113,6 +113,8 @@ export KUBECONFIG="$HOME/.kube/ec2-lab-$PUBLIC_IP.conf"
 kubectl cluster-info
 kubectl get nodes
 kubectl get --raw=/readyz
+# Optional: connect directly by the public IPv4 with the same kubeconfig.
+kubectl --server="https://$PUBLIC_IP:6443" get nodes
 ```
 
 The copied kubeconfig grants cluster-admin and contains private client credentials. Do not share or commit it. Remove the local copy when destroying the lab. Never disable TLS verification. The EC2 security group must allow TCP 6443 from your trusted public IP /32. The installer does not change AWS or the firewall. Public IPv4 changes on stop/start invalidate the public hostname; use a new disposable cluster or plan a stable DNS/IP and certificate migration. Workers must resolve the same endpoint hostname to the control plane's private address through their own DNS or host mapping; the installer does not edit worker hosts automatically. Public access depends on nip.io and the client network. Test actual connectivity separately.

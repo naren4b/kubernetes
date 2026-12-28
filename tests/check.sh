@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 for script in *.sh lab.conf lib/*.sh tests/*.sh install/*.sh; do bash -n "$script"; done
 for stage in install.sh install/*.sh; do (source "$stage"; type stage_main >/dev/null); done
 python3 -B tests/test_api_endpoint.py
+bash tests/calico-webhook-tls.sh
 bash install-kubernetes.sh help
 bash manage-kubernetes.sh help
 for action in reset reinstall unsupported; do

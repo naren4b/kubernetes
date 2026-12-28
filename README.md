@@ -1,89 +1,47 @@
-# Kubernetes lifecycle
+# Kubernetes lab on Ubuntu
 
-Install, upgrade, inspect, troubleshoot and reset native Kubernetes on an existing Ubuntu 24.04 machine. The default is one node running both the control plane and workloads.
+Designed for a **fresh Ubuntu 24.04 VM**. Install a standard kubeadm single-node Kubernetes cluster using the upstream production-environment setup guide, run an experiment, and discard the VM through your infrastructure tools. No VM provisioning or termination is included. For repeatable VM restoration, take a clean pre-install snapshot using your infrastructure tools.
 
-```mermaid
-flowchart TD
-  A[Existing Ubuntu] --> B[Install Kubernetes]
-  B --> C[Ready single-node cluster]
-  C --> D[Security and troubleshooting]
-  C --> E[Upgrade in place]
-  E --> C
-  C --> F[Reset or reinstall]
-  C --> G[Optional experiments in learn/kubernetes]
-```
-
-## Prerequisites
-
-- Dedicated Ubuntu 24.04 machine, systemd, root or sudo, Python 3, IPv4, DNS, package and image registry access.
-- Minimum 2 CPUs, 1800 MiB RAM and 10 GiB free root disk. Prefer 4 CPUs and 8 GiB RAM.
-- Stable local IPv4 address and API hostname resolving to that address. Pod and Service CIDRs must not overlap the host routes or each other.
-- Infrastructure owner manages external firewalls, security groups and SSH. The script does not open or close ports. Active UFW is rejected; review host networking manually.
-
-| External access | TCP ports |
-| --- | --- |
-| SSH | 22 |
-| Applications | 80, 443 |
-| Kubernetes API | 6443 |
-
-Restrict SSH and API access to trusted sources. HTTP and HTTPS stay free for future workloads. This is not a host firewall allowlist; internal Kubernetes and CNI traffic must work locally. No VM creation, termination or paid infrastructure is in scope.
-
-## Install
+## Quick start
 
 ```bash
 git clone https://github.com/naren4b/kubernetes.git
 cd kubernetes
 sudo bash install-kubernetes.sh
+kubectl get nodes
 ```
 
-Or use `make install` (requires GNU Make). Configuration and overrides are in [lab.conf](lab.conf), including the Kubernetes minor (default v1.36), exact package version, node IP, hostname, Calico version and CIDRs. The default API endpoint uses the fully qualified hostname. Configure DNS or /etc/hosts yourself so the hostname resolves to the selected local IPv4 address. Example:
+The installer sets up containerd, Kubernetes and Calico. It waits for the node and core networking components to be ready and checks representative anonymous API permissions. No Helm, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
 
-```bash
-sudo NODE_IP=192.168.1.100 API_SERVER_HOSTNAME=k8s-api.lab.example bash install-kubernetes.sh
-```
+## Prerequisites
 
-The installer configures containerd, kubeadm, kubelet, kubectl, CoreDNS, kube-proxy and Calico. It waits for node and system components to be ready. No Helm, storage provisioner, ingress, Gateway API, cert-manager or application is installed. A first install chooses an available patch version; reinstall retains the installed patch within the selected minor. Use K8S_PACKAGE_VERSION to pin it.
+- Dedicated Ubuntu 24.04 VM, sudo, Python 3 and working DNS and package/image registry access.
+- Follow kubeadm requirements: at least 2 CPUs on a control-plane VM and 2 GB RAM per node. No fixed maximum CPU, RAM or disk capacity. Available resources are detected; the disk check is advisory. Kubeadm preflight remains authoritative.
+- The API hostname must resolve to the selected local IPv4 address. Defaults and overrides are in [lab.conf](lab.conf).
+- Infrastructure controls TCP 22 (SSH), 6443 (API) and 80/443 (future applications). A port is externally reachable only if a service is listening and the network permits access. No default HTTP/HTTPS listener is installed. Restrict SSH and API access to trusted sources; never expose etcd or kubelet publicly. Required internal Kubernetes and CNI traffic must still work.
 
-## Upgrade
+Kubeadm defaults provide the baseline TLS and RBAC controls. Single-node scheduling is intentional; this is not an HA cluster or a fully hardened production service. Review the [Kubernetes security checklist](https://kubernetes.io/docs/concepts/security/security-checklist/) before production use.
 
-One command, in place:
+## Optional operations
 
-```bash
-sudo bash upgrade-kubernetes.sh 1.36.9-1.1 --yes
-# Or:
-make upgrade UPGRADE_PACKAGE_VERSION=1.36.9-1.1 CONFIRM=yes
-```
-
-The version above is an example, not a promise of package availability. Supply an exact available package version, within the same minor or the next minor. Read [upgrade prerequisites and recovery](docs/upgrade.md) first. Back up the machine and workload data, check Calico compatibility and expect downtime. Only a healthy owned single-node control plane is supported by automated upgrade. No downgrade, minor skipping or automatic rollback.
-
-## Operations
-
-| Target | Purpose |
+| Need | Command |
 | --- | --- |
-| make status | API and node health |
-| make test | DNS and Service smoke test (temporary namespace) |
-| make security | Read-only security inspection |
-| make troubleshoot | Local and API diagnostics |
-| make restart | Restart containerd and kubelet |
-| make reinstall CONFIRM=yes | Reset and recreate the base |
-| make destroy CONFIRM=yes | Reset local cluster state only |
-| make check | Offline checks |
+| Health | `sudo bash manage-kubernetes.sh status` |
+| Troubleshooting | `sudo bash manage-kubernetes.sh troubleshoot` |
+| Security inspection | `sudo bash manage-kubernetes.sh security` |
+| DNS and Service test | `sudo bash manage-kubernetes.sh test` |
+| Reset Kubernetes only | `make reset CONFIRM=yes` |
+| Reuse the same VM | `sudo bash manage-kubernetes.sh reinstall --yes` |
+| Upgrade in place | `sudo bash upgrade-kubernetes.sh 1.36.9-1.1 --yes` |
 
-Read [security](docs/security.md) and [troubleshooting](docs/troubleshooting.md). After a minor upgrade, use the new K8S_MINOR for reinstall. Save redacted evidence before reset. Reset retains packages, images, host settings and possible local volume data. It does not flush host-wide firewall rules; stale kube-proxy rules may remain. Restore a clean VM snapshot manually for a pristine baseline.
+Reset and reinstall destroy local cluster state, not all changes to Ubuntu. To return the VM to its original state, restore the pre-install snapshot (or recreate the VM from its original image) outside this repository. The upgrade version is an example; use an exact available version, take backups and review compatibility before upgrading. Neither operation is needed for a new VM.
 
-[Optional worker installation](docs/workers.md) remains available for multi-node experiments. Automated multi-node upgrade is not supported.
+See [OPERATIONS.md](OPERATIONS.md) for reset, upgrade, recovery and optional worker nodes. `make help` lists equivalent shortcuts; `make check` runs offline checks. Application and add-on experiments belong in [learn/kubernetes](https://github.com/naren4b/learn/tree/main/kubernetes).
 
-## Learning labs
+## AI advisor
 
-Learning plans, checkpoints, CLI tools, Helm, local storage, Traefik, Gateway API and certificate experiments belong in [learn/kubernetes](https://github.com/naren4b/learn/tree/main/kubernetes). Install them separately when needed.
+[AGENTS.md](AGENTS.md) defines the Kubernetes Lab Advisor for a coding agent working in this repository. Ask it to plan, inspect, troubleshoot or advise on any experiment. No autonomous service is installed.
 
-## Verification
+Follow the [version-specific kubeadm documentation](https://v1-36.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/) for the configured default. For overrides, check the Kubernetes release support and Calico compatibility before changing versions.
 
-Run make check for offline syntax, configuration, target dry runs, upgrade-version and confirmation checks. No new live install, upgrade, worker join or reset was run during this change.
-
-## References
-
-- [Install kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/)
-- [Create a cluster](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/)
-- [Upgrade kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)
-- [Calico requirements](https://docs.tigera.io/calico/latest/getting-started/kubernetes/requirements)
+Live installation and upgrade verification remain pending.

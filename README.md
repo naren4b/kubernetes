@@ -57,6 +57,36 @@ The standalone `install.sh` checks the VM and installs missing prerequisite tool
 
 The installer sets up containerd, Kubernetes, Cilium (default) or Calico, and Metrics Server. In single-node mode it waits for the node, control-plane Pods and core networking workloads, including the selected CNI and both default CoreDNS replicas. It also checks representative anonymous API permissions. A pinned temporary Helm binary installs Cilium; no persistent Helm CLI, storage, ingress or applications are installed. It refuses existing or partial clusters instead of silently resetting them.
 
+## Post-installation: connect from your local machine
+
+Run these commands on your local Linux, macOS or WSL machine, not on EC2. Install `kubectl` locally first. Use the same public IPv4 entered during bootstrap and the SSH private key used to access the EC2 instance. The security group must allow SSH (22) and Kubernetes API (6443) from your trusted IP.
+
+```bash
+PUBLIC_IP="<EC2-public-IP>"
+SSH_KEY="$HOME/my-ec2"
+KUBE_FILE="$HOME/.kube/ec2-lab-$PUBLIC_IP.conf"
+
+umask 077
+mkdir -p "$HOME/.kube"
+scp -i "$SSH_KEY" ubuntu@"$PUBLIC_IP":.kube/config "$KUBE_FILE"
+chmod 600 "$KUBE_FILE"
+export KUBECONFIG="$KUBE_FILE"
+
+kubectl cluster-info
+kubectl get nodes
+kubectl get pods -A
+kubectl top nodes
+kubectl top pods -A
+```
+
+The copied kubeconfig uses the public API hostname configured at installation. If you entered the public IPv4, you can also test direct IP access with:
+
+```bash
+kubectl --server="https://$PUBLIC_IP:6443" get nodes
+```
+
+The kubeconfig grants cluster-admin access. Keep it private, never commit it, and remove it when the lab is destroyed. This uses a separate file instead of overwriting your default kubeconfig. Do not disable TLS verification. See [OPERATIONS.md](OPERATIONS.md#remote-api-access) for details.
+
 ## Select networking
 
 The interactive bootstrap asks for the CNI (default Cilium). For unattended setup:

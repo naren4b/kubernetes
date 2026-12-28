@@ -131,6 +131,12 @@ make -n reinstall CONFIRM=yes >/dev/null
   grep -Fxq '  complete -o default -F __start_kubectl k' "$tmp/.bashrc"
   bash -n "$tmp/.bashrc"
 )
+# Confirm DNS and direct-IP server certificate SANs.
+(
+  source install/04-control-plane.sh
+  [[ $(api_server_sans 8.8.8.8.nip.io) == "$(printf '  - "%s"\n' 8.8.8.8.nip.io 8.8.8.8)" ]]
+  [[ $(api_server_sans api.example.com) == '  - "api.example.com"' ]]
+)
 # Mock the bootstrap on a fresh home: no network, APT or cluster changes.
 (
   tmp=$(mktemp -d)
@@ -149,7 +155,7 @@ make -n reinstall CONFIRM=yes >/dev/null
   # The script uses sudo env as a non-root user and env directly as root.
   env() { printf '%s\n' "$*" >> "$tmp/bootstrap-calls"; }
   sudo() { "$@"; }
-  builtin source "$LAB_ROOT/bootstrap.sh" v1.36 api.example.com
+  builtin source "$LAB_ROOT/bootstrap.sh" v1.36 https://api.example.com:6443
   grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*bash install.sh' "$tmp/bootstrap-calls"
   grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*make install' "$tmp/bootstrap-calls"
   if main; then echo 'Existing bootstrap directory accepted'; exit 1; fi

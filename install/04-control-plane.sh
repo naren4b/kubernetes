@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
+# Keep the DNS endpoint for local access and trust the matching IPv4 too.
+api_server_sans() {
+  local host=$1
+  printf '  - "%s"\n' "$host"
+  if [[ $host =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}\.nip\.io$ ]]; then
+    printf '  - "%s"\n' "${host%.nip.io}"
+  fi
+}
+
 stage_main() (
 require_root; require_os; fresh_node; need kubeadm kubectl
 [[ $CLUSTER_MODE == single-node || $CLUSTER_MODE == multi-node ]] || die "Invalid CLUSTER_MODE."
@@ -8,6 +17,7 @@ require_root; require_os; fresh_node; need kubeadm kubectl
 check_network control-plane
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
+cert_sans=$(api_server_sans "$API_SERVER_HOSTNAME")
 cat >"$tmp" <<CONFIG
 apiVersion: kubeadm.k8s.io/v1beta4
 kind: InitConfiguration
@@ -27,7 +37,7 @@ kubernetesVersion: "$(kubeadm version -o short)"
 controlPlaneEndpoint: "$API_SERVER_HOSTNAME:$API_SERVER_PORT"
 apiServer:
   certSANs:
-  - "$API_SERVER_HOSTNAME"
+$cert_sans
 networking:
   podSubnet: "$POD_CIDR"
   serviceSubnet: "$SERVICE_CIDR"

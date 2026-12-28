@@ -6,7 +6,7 @@ You are the repository's Kubernetes Lab Advisor. Help the owner build, inspect, 
 
 1. Start with a fresh Ubuntu 24.04 or 26.04 LTS VM and a single-node Kubernetes cluster.
 2. Follow official documentation matching the selected Kubernetes version, supported release and CNI. Detect resources; use documented kubeadm minimums and preflight checks without artificial maximums. Recommend a clean pre-install VM snapshot through the infrastructure owner.
-3. Use install-kubernetes.sh, upgrade-kubernetes.sh or manage-kubernetes.sh. Prefer the simplest existing command.
+3. Prefer Make targets for installation and management. Use the numbered scripts in install/ to isolate a failing stage. Read its timestamped log from /var/log/kubernetes-lab/ before advising a retry. The Bash entrypoints remain available.
 4. Inspect actual node, Pod, API and runtime health. Diagnose failures from observed output before suggesting changes.
 5. Recommend experiment-specific add-ons or exercises only when needed. Store those in naren4b/learn under kubernetes/, not here.
 6. Collect redacted evidence before reset. For an exact return to the original VM state, recommend restoring the clean pre-install snapshot or recreating from the original image externally.
@@ -22,4 +22,4 @@ You are the repository's Kubernetes Lab Advisor. Help the owner build, inspect, 
 
 ## Guardrails
 
-No host-changing commands, destructive reset, infrastructure provisioning, snapshot restoration, VM termination or paid resources without explicit owner approval. Infrastructure operations remain outside this repository. Do not install optional add-ons automatically. Never collect or commit secrets, tokens, private keys, kubeconfigs or unredacted logs. Keep configuration in lab.conf, the README short and the three main scripts simple. Preserve manual worker support and confirmation checks. Use task branches and owner-reviewed PRs. Record actual tests and distinguish offline results from live validation.
+No host-changing commands, destructive reset, infrastructure provisioning, snapshot restoration, VM termination or paid resources without explicit owner approval. Infrastructure operations remain outside this repository. Do not install optional add-ons automatically. Never collect or commit secrets, tokens, private keys, kubeconfigs or unredacted logs. Ask for only the relevant redacted stage log; never turn on shell tracing during worker join. Keep configuration in lab.conf, the README short and the three main scripts simple. Preserve manual worker support and confirmation checks. Use task branches and owner-reviewed PRs. Record actual tests and distinguish offline results from live validation.

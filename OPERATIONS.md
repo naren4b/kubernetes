@@ -99,6 +99,18 @@ Reference: [Kubernetes security checklist](https://kubernetes.io/docs/concepts/s
 
 ## Troubleshooting
 
+Installation is split into five stages in install/. Logs are saved separately in /var/log/kubernetes-lab/ with mode 0600 and directory mode 0700. The worker join stage also writes a private log. Do not publish raw logs; they may contain host-specific details and credential-related errors. Review and redact them before sharing. Logs stay on the VM until it is restored or removed.
+
+```bash
+make logs
+sudo ls -lt /var/log/kubernetes-lab/
+```
+
+After a signing-key download failure, inspect the HTTP status and effective URL in the packages-stage log. The installer uses the official signed Kubernetes APT repository and preserves the previous keyring if download or parsing fails. It does not trust unsigned packages or bypass TLS. A persistent HTTP 403 must be investigated at the repository/CDN or network level. Check Release.key and InRelease for the configured minor before retrying.
+
+For a failure before kubeadm init, rerun the failed stage then the remaining stages in order using the same lab.conf and overrides. Never rerun control-plane initialization on an existing or partial cluster; inspect and recover it instead. The CNI stage verifies ownership and can be rerun on a ready owned API if the configured pool is unchanged.
+
+
 Start with `make troubleshoot`. It reports local runtime, kubelet, interfaces, routes, sockets, resource pressure, and API health when reachable. It does not change the host or collect private keys, tokens or kubeconfig contents. Logs and events can still contain sensitive details; inspect locally and redact before sharing.
 
 | Symptom | First check |

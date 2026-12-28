@@ -119,12 +119,54 @@ check_anonymous_rbac() {
   echo "Anonymous RBAC checks passed for secrets, Pods, nodes and ClusterRoleBindings."
 }
 
+# Each installation stage runs in a new shell, so pipefail and errexit remain
+# effective even while tee writes the private stage log.
+run_logged_stage() (
+  local name=$1 script=$2 log
+  shift 2
+  require_root; require_os
+  install -d -m 0700 "$INSTALL_LOG_DIR"
+  log=$(mktemp "$INSTALL_LOG_DIR/$name-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.log")
+  chmod 0600 "$log"
+  printf 'Stage: %s | Log: %s\n' "$name" "$log" | tee -a "$log"
+  set +e
+  bash -Eeuo pipefail -c 'source "$1"; shift; stage_main "$@"' bash "$script" "$@" 2>&1 | tee -a "$log"
+  local -a codes=("${PIPESTATUS[@]}")
+  set -e
+  if (( codes[1] != 0 )); then
+    die "Could not write stage log: $log"
+  fi
+  if (( codes[0] != 0 )); then
+    printf 'Stage failed (exit %s): %s\n' "${codes[0]}" "$name" | tee -a "$log"
+    exit "${codes[0]}"
+  fi
+  printf 'Stage complete: %s\n' "$name" | tee -a "$log"
+)
+
+# Download before replacing the keyring. Never send an HTTP error body to GPG.
+download_repository_key() (
+  local url=$1 destination=$2 temp
+  temp=$(mktemp -d "$(dirname "$destination")/.kubernetes-key.XXXXXX")
+  trap 'rm -rf "$temp"' EXIT
+  if ! curl -fsSL --retry 3 --connect-timeout 15 --max-time 90 \
+      --proto '=https' --proto-redir '=https' \
+      -w 'Signing key HTTP %{http_code} %{url_effective}\n' \
+      "$url" -o "$temp/Release.key"; then
+    die "Kubernetes signing key download failed. Check repository/CDN connectivity; existing keyring unchanged."
+  fi
+  if ! gpg --batch --yes --dearmor -o "$temp/keyring.gpg" "$temp/Release.key"; then
+    die "Kubernetes signing key is invalid; existing keyring unchanged."
+  fi
+  [[ -s $temp/keyring.gpg ]] || die "Empty Kubernetes signing key."
+  chmod 0644 "$temp/keyring.gpg"
+  mv -f -- "$temp/keyring.gpg" "$destination"
+)
+
 configure_kubernetes_repo() {
   local minor=$1
   [[ $minor =~ ^v1\.[0-9]+$ ]] || die "Invalid Kubernetes minor."
   install -d -m 0755 /etc/apt/keyrings
-  curl -fsSL --retry 3 "https://pkgs.k8s.io/core:/stable:${minor}/deb/Release.key" | gpg --batch --yes --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-  chmod 0644 /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+  download_repository_key "https://pkgs.k8s.io/core:/stable:${minor}/deb/Release.key" /etc/apt/keyrings/kubernetes-apt-keyring.gpg
   printf 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/%s/deb/ /\n' "$minor" >/etc/apt/sources.list.d/kubernetes.list
   apt-get update
 }

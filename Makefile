@@ -3,11 +3,24 @@ SHELL := /bin/bash
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 SUDO := $(if $(filter 0,$(shell id -u)),,sudo)
 .DEFAULT_GOAL := help
-.PHONY: help install cluster upgrade worker join-token status test security troubleshoot restart reset destroy reinstall check
+.PHONY: help install cluster upgrade worker join-token status test security troubleshoot restart reset destroy reinstall check prepare runtime packages control-plane cni logs
 help:
-	@printf '%s\n' 'install (alias: cluster) | upgrade | worker | join-token' 'status | test | security | troubleshoot | restart | reset | reinstall | check' 'Upgrade: make upgrade UPGRADE_PACKAGE_VERSION=<exact-version> CONFIRM=yes' 'Destructive targets require CONFIRM=yes.'
+	@printf '%s\n' 'install (alias: cluster) | upgrade | worker | join-token' 'status | test | security | troubleshoot | restart | reset | reinstall | check' 'Upgrade: make upgrade UPGRADE_PACKAGE_VERSION=<exact-version> CONFIRM=yes' 'Install stages: prepare | runtime | packages | control-plane | cni | logs' 'Destructive targets require CONFIRM=yes.'
 install cluster:
 	$(SUDO) bash "$(ROOT)/install-kubernetes.sh"
+# Individual stages are for diagnosis/resume; run in order.
+prepare:
+	$(SUDO) bash "$(ROOT)/install/01-prepare-os.sh"
+runtime:
+	$(SUDO) bash "$(ROOT)/install/02-containerd.sh"
+packages:
+	$(SUDO) bash "$(ROOT)/install/03-kubernetes-packages.sh"
+control-plane:
+	$(SUDO) bash "$(ROOT)/install/04-control-plane.sh"
+cni:
+	$(SUDO) bash "$(ROOT)/install/05-calico.sh"
+logs:
+	$(SUDO) bash -c 'source "$(ROOT)/lab.conf"; ls -lt "$$INSTALL_LOG_DIR"'
 upgrade:
 	@test "$(CONFIRM)" = yes && test -n "$(UPGRADE_PACKAGE_VERSION)" || { echo 'Set UPGRADE_PACKAGE_VERSION and CONFIRM=yes after backing up'; exit 2; }
 	$(SUDO) bash "$(ROOT)/upgrade-kubernetes.sh" "$(UPGRADE_PACKAGE_VERSION)" --yes

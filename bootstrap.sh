@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BEGIN GIST BOOTSTRAP (copy this entire file, including the shebang)
 # Bootstrap a fresh Ubuntu lab from the default or selected version branch.
-# Usage: bash bootstrap.sh [K8S_MINOR] [API_SERVER_HOSTNAME]
+# Usage: bash bootstrap.sh [K8S_MINOR] [API_SERVER_ENDPOINT]
 set -Eeuo pipefail
 
 main() {
@@ -15,7 +15,7 @@ main() {
   fi
   local api_hostname="${2:-${API_SERVER_HOSTNAME:-}}"
   local -a elevate=() settings=()
-  [[ $# -le 2 ]] || { echo 'Usage: bootstrap.sh [K8S_MINOR] [API_SERVER_HOSTNAME]' >&2; return 2; }
+  [[ $# -le 2 ]] || { echo 'Usage: bootstrap.sh [K8S_MINOR] [API_SERVER_ENDPOINT]' >&2; return 2; }
   source /etc/os-release
   [[ $ID == ubuntu ]] || {
     echo 'Use Ubuntu with APT and systemd.' >&2; return 1;
@@ -24,6 +24,22 @@ main() {
   [[ ! -e $directory && ! -L $directory ]] || {
     echo "Directory already exists: $directory. Inspect it and resume manually; nothing overwritten." >&2; return 1;
   }
+  local default_api_hostname
+  default_api_hostname=$(hostname)
+  # Prompt only when running interactively without an explicit endpoint.
+  if [[ $# -lt 2 && -z $api_hostname && -t 0 ]]; then
+    read -r -p "Kubernetes API endpoint (public IPv4, hostname or https://host:6443) [$default_api_hostname]: " api_hostname || return 1
+  fi
+  api_hostname=${api_hostname:-$default_api_hostname}
+  if [[ -n $api_hostname ]]; then
+    api_hostname=${api_hostname#https://}
+    api_hostname=${api_hostname%/}
+    api_hostname=${api_hostname%:6443}
+    [[ $api_hostname =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || {
+      echo "Use an IPv4 address, hostname or HTTPS endpoint on port 6443." >&2; return 2;
+    }
+    printf 'Selected API host: %s\n' "$api_hostname"
+  fi
   if (( EUID != 0 )); then
     command -v sudo >/dev/null || { echo 'sudo is required.' >&2; return 1; }
     elevate=(sudo)

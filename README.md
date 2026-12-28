@@ -26,7 +26,7 @@ bash bootstrap.sh
 source ~/.bashrc
 ```
 
-Optional inputs: `bash bootstrap.sh v1.36 api.example.com`. For a public EC2 address, use the public IPv4 nip.io option below. The script clones into ~/kubernetes, installs any missing Git and prerequisite tools, then runs make install. It refuses an existing checkout instead of overwriting it. Review the script before running it with sudo privileges. All existing installation stage logs are retained.
+The interactive bootstrap asks for the Kubernetes API endpoint. Enter the EC2 public IPv4 address, its hostname, or an HTTPS URL on port 6443. Press Enter to use the VM hostname (`hostname`). An explicit endpoint skips the prompt, for example `bash bootstrap.sh v1.36 api.example.com`. Non-interactive runs without an endpoint use the VM hostname. The script clones into ~/kubernetes, installs any missing Git and prerequisite tools, then runs make install. It refuses an existing checkout instead of overwriting it. Review the script before running it with sudo privileges. All existing installation stage logs are retained.
 
 To publish a Gist, copy the complete bootstrap.sh file, including its shebang. Keep only this entrypoint in the Gist; the installation logic and settings stay in this repository. Use the Gist's raw URL with wget, and run as the intended login user.
 
@@ -39,7 +39,7 @@ bash bootstrap.sh v1.36 "$PUBLIC_IP"
 # Equivalent: bash bootstrap.sh v1.36 "$PUBLIC_IP.nip.io"
 ```
 
-The installer uses the private node IP for kubeadm and the nip.io hostname in the API endpoint and certificate. On the control plane, it adds one managed /etc/hosts entry only when public DNS resolves to the embedded public IP; the local API path then uses the private IP. Reset removes the exact lab-owned entry and preserves unrelated host mappings. The infrastructure owner must allow TCP 6443 only from trusted administrator sources. See [OPERATIONS.md](OPERATIONS.md#remote-api-access) for local access and limitations.
+The installer uses the private node IP for kubeadm and the nip.io hostname in the kubeconfig. The API certificate also includes the public IPv4 address for direct IP access. On the control plane, it adds one managed /etc/hosts entry only when public DNS resolves to the embedded public IP; the local API path then uses the private IP. Reset removes the exact lab-owned entry and preserves unrelated host mappings. The infrastructure owner must allow TCP 6443 only from trusted administrator sources. See [OPERATIONS.md](OPERATIONS.md#remote-api-access) for local access and limitations.
 
 To install manually:
 

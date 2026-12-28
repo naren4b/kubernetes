@@ -6,6 +6,7 @@ for script in *.sh lab.conf lib/*.sh tests/*.sh install/*.sh; do bash -n "$scrip
 for stage in install.sh install/*.sh; do (source "$stage"; type stage_main >/dev/null); done
 python3 -B tests/test_api_endpoint.py
 bash tests/calico-webhook-tls.sh
+python3 -B tests/test_metrics.py
 bash install-kubernetes.sh help
 bash manage-kubernetes.sh help
 for action in reset reinstall unsupported; do
@@ -23,6 +24,25 @@ env -u SSH_PORT -u API_SERVER_PORT -u HTTP_HOST_PORT -u HTTPS_HOST_PORT bash -c 
 LAB_USER=explicit-user SUDO_USER=other-user bash -c 'source lab.conf; [[ $LAB_USER == explicit-user ]]'
 API_SERVER_HOSTNAME=8.8.8.8 bash -c 'source lab.conf; [[ $API_SERVER_HOSTNAME == 8.8.8.8.nip.io ]]'
 source lib/common.sh
+# Provider compatibility and safe selection.
+(
+  CNI=cilium CNI_REQUESTED=""
+  validate_cni cilium v1.36
+  validate_cni calico v1.37
+  if (validate_cni cilium v1.37); then echo 'Unsupported Cilium version accepted'; exit 1; fi
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  LAB_STATE_DIR=$tmp
+  k() { echo '{"items":[{"metadata":{"name":"calico-node"}}]}'; }
+  [[ $(resolve_cni) == calico ]]
+  if (CNI_REQUESTED=cilium; resolve_cni); then echo 'Live CNI switch accepted'; exit 1; fi
+  k() { echo '{"items":[] }'; }
+  [[ $(resolve_cni) == cilium ]]
+  echo calico > "$tmp/cni"
+  [[ $(resolve_cni) == calico ]]
+  k() { echo '{"items":[{"metadata":{"name":"calico-node"}},{"metadata":{"name":"cilium"}}]}'; }
+  if (detect_cni); then echo 'Mixed CNI accepted'; exit 1; fi
+)
 # Exact patch defaults for supported release lines.
 for pair in v1.35:1.35.12-1.1 v1.36:1.36.8-1.1 v1.37:1.37.4-1.1; do
   env -u K8S_PACKAGE_VERSION K8S_MINOR="${pair%%:*}" EXPECTED="${pair#*:}" bash -c 'source lab.conf; [[ $DEFAULT_K8S_PACKAGE_VERSION == "$EXPECTED" && -z $K8S_PACKAGE_VERSION ]]'
@@ -107,6 +127,7 @@ make -n reinstall CONFIRM=yes >/dev/null
   trap 'rm -rf "$tmp"' EXIT
   LAB_HOME=$tmp
   CLUSTER_MODE=single-node
+  K8S_MINOR=v1.36 CNI=cilium
   require_root() { :; }
   require_os() { :; }
   bash() {
@@ -115,18 +136,20 @@ make -n reinstall CONFIRM=yes >/dev/null
       "$LAB_ROOT/install/02-containerd.sh") echo runtime >> "$tmp/steps" ;;
       "$LAB_ROOT/install/03-kubernetes-packages.sh") echo packages >> "$tmp/steps" ;;
       "$LAB_ROOT/install/04-control-plane.sh") echo control-plane >> "$tmp/steps" ;;
-      "$LAB_ROOT/install/05-calico.sh") echo calico >> "$tmp/steps" ;;
+      "$LAB_ROOT/install/05-cni.sh") echo cni >> "$tmp/steps" ;;
       "$LAB_ROOT/install/06-cli.sh") echo cli >> "$tmp/steps" ;;
+      "$LAB_ROOT/install/07-metrics-server.sh") echo metrics >> "$tmp/steps" ;;
       "$LAB_ROOT/manage-kubernetes.sh") [[ $2 == status ]] && echo status >> "$tmp/steps" ;;
       *) return 1 ;;
     esac
   }
   main
-  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncalico\ncli\nstatus')" ]]
+  [[ $(cat "$tmp/steps") == "$(printf 'prepare\nruntime\npackages\ncontrol-plane\ncni\ncli\nmetrics\nstatus')" ]]
 
 )
 # Verify the webhook is part of readiness and a failed rollout is not ignored.
 (
+  detect_cni() { echo calico; }
   k() { printf '%s\n' "$*" >> "$tmp/calls"; }
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
@@ -134,6 +157,12 @@ make -n reinstall CONFIRM=yes >/dev/null
   grep -Fq 'rollout status deployment/calico-webhooks' "$tmp/calls"
   k() { [[ $* != *'rollout status deployment/calico-webhooks'* ]]; }
   if wait_core_networking; then echo 'Unready webhook accepted'; exit 1; fi
+  detect_cni() { echo cilium; }
+  k() { printf '%s\n' "$*" >> "$tmp/cilium"; }
+  wait_core_networking
+  grep -Fq 'rollout status daemonset/cilium' "$tmp/cilium"
+  grep -Fq 'rollout status deployment/cilium-operator' "$tmp/cilium"
+  ! grep -q calico "$tmp/cilium"
 )
 # Configure a temporary Bash home twice, without changing the real account.
 (
@@ -176,8 +205,8 @@ make -n reinstall CONFIRM=yes >/dev/null
   env() { printf '%s\n' "$*" >> "$tmp/bootstrap-calls"; }
   sudo() { "$@"; }
   builtin source "$LAB_ROOT/bootstrap.sh" v1.36 https://api.example.com:6443
-  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*bash install.sh' "$tmp/bootstrap-calls"
-  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*make install' "$tmp/bootstrap-calls"
+  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com CNI=cilium .*bash install.sh' "$tmp/bootstrap-calls"
+  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com CNI=cilium .*make install' "$tmp/bootstrap-calls"
   if main; then echo 'Existing bootstrap directory accepted'; exit 1; fi
 )
 # Verify real log tee/exit behavior with an isolated fixture, not a VM stage.

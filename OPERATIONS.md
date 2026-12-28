@@ -4,7 +4,7 @@
 
 Run `sudo bash install.sh` on a fresh VM before using Make. It checks root access, the supported Ubuntu release, existing Kubernetes state, host resources, network addresses and CIDR overlap, and installs missing basic tools. It writes a 00-pre-check log; it does not initialize Kubernetes or alter kernel settings. If all prerequisite packages are already installed, it skips APT changes. The prepare stage also ensures the tools for users of the direct Bash installer.
 
-Use a dedicated Ubuntu host with APT and systemd. Ubuntu 26.04 ships containerd 2.x; the installer checks the containerd configuration and CRI readiness. Kubeadm's kernel and system preflight checks remain enabled. If a required kernel module or package is unavailable, investigate the VM image rather than skipping those checks. The installer modifies swap, containerd configuration and kernel settings. It warns about active UFW because it may interfere with Kubernetes and Calico. It does not disable or configure UFW or external firewall rules. Kube-proxy and Calico program their own rules for cluster traffic as designed. Required internal traffic must work; an external port blocked by infrastructure does not itself block installation. Pod and Service CIDRs must not overlap each other or host routes. The API hostname must resolve only to the selected local IPv4 address. The installer does not open or flush infrastructure or host firewall rules. Fresh installs use the selected release pin. Reinstall retains the installed patch within the selected minor unless you set an exact matching K8S_PACKAGE_VERSION.
+Use a dedicated Ubuntu host with APT and systemd. Ubuntu 26.04 ships containerd 2.x; the installer checks the containerd configuration and CRI readiness. Kubeadm's kernel and system preflight checks remain enabled. If a required kernel module or package is unavailable, investigate the VM image rather than skipping those checks. The installer modifies swap, containerd configuration and kernel settings. It warns about active UFW because it may interfere with Kubernetes and Calico. It does not disable or configure UFW or external firewall rules. Kube-proxy and Calico program their own rules for cluster traffic as designed. Required internal traffic must work; an external port blocked by infrastructure does not itself block installation. Pod and Service CIDRs must not overlap each other or host routes. The API hostname must resolve only to the selected local IPv4 address, except for the documented public IPv4 nip.io option. The installer does not open or flush infrastructure or host firewall rules. Fresh installs use the selected release pin. Reinstall retains the installed patch within the selected minor unless you set an exact matching K8S_PACKAGE_VERSION.
 
 Reset is local: it retains packages, images and possibly local volume data and stale kube-proxy rules. On multi-node clusters, drain and delete workers from the control plane and reset each separately before resetting the control plane. Preserve redacted evidence before reset; restore a clean machine snapshot manually for a pristine baseline.
 
@@ -98,6 +98,24 @@ Review the results:
 The installer and security command check representative anonymous RBAC permissions for sensitive API actions. These checks do not cover every resource or network path. The security command inspects metadata only. It does not apply policies, enable audit logging, configure encryption at rest, rotate certificates, or claim CIS compliance. A single-node cluster shares control-plane and workload resources, is not highly available and is not a complete hardened production deployment. The Kubernetes defaults do not automatically provide deny-all application NetworkPolicies, encryption at rest, API audit policy, or protection from every insecure workload. Applying hardening without a plan could break the lab or system workloads. Test security policies in [learn/kubernetes](https://github.com/naren4b/learn/tree/main/kubernetes).
 
 Reference: [Kubernetes security checklist](https://kubernetes.io/docs/concepts/security/security-checklist/).
+
+## Remote API access
+
+For a fresh EC2 lab, pass the actual EC2 public IPv4 address to the bootstrap or set API_SERVER_HOSTNAME to the public nip.io name. A bare IPv4 value is converted to its nip.io hostname. NODE_IP remains the private local interface address. The pre-check permits the public name only when DNS returns its matching routable IPv4 address (or it already resolves to the local node). The control-plane stage creates a managed /etc/hosts entry if needed, before kubeadm init. Kubeadm uses the hostname in controlPlaneEndpoint and certificate SAN; the API server advertises the private node IP. Reset removes only the exact managed line. Existing conflicting host entries are never overwritten. If the managed line was edited, reset preserves the line and ownership record for manual review. Check the mapping after reboot if your VM image lets cloud-init manage /etc/hosts.
+
+On the local machine, use the actual EC2 public IP, your approved SSH key and a separate kubeconfig:
+
+```bash
+umask 077
+mkdir -p "$HOME/.kube"
+scp -i ~/my-ec2 ubuntu@"$PUBLIC_IP":.kube/config "$HOME/.kube/ec2-lab-$PUBLIC_IP.conf"
+export KUBECONFIG="$HOME/.kube/ec2-lab-$PUBLIC_IP.conf"
+kubectl cluster-info
+kubectl get nodes
+kubectl get --raw=/readyz
+```
+
+The copied kubeconfig grants cluster-admin and contains private client credentials. Do not share or commit it. Remove the local copy when destroying the lab. Never disable TLS verification. The EC2 security group must allow TCP 6443 from your trusted public IP /32. The installer does not change AWS or the firewall. Public IPv4 changes on stop/start invalidate the public hostname; use a new disposable cluster or plan a stable DNS/IP and certificate migration. Workers must resolve the same endpoint hostname to the control plane's private address through their own DNS or host mapping; the installer does not edit worker hosts automatically. Public access depends on nip.io and the client network. Test actual connectivity separately.
 
 ## Troubleshooting
 

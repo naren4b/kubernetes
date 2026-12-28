@@ -107,6 +107,7 @@ while IFS= read -r iface; do
   [[ $iface =~ ^cali[0-9a-f]+$ || $iface == tunl0 || $iface == vxlan.calico || $iface == wireguard.cali ]] || continue
   ip link delete "$iface"
 done < <(ip -o link show | awk -F': ' '{print $2}' | cut -d@ -f1)
+reset_api_endpoint
 rm -f "$LAB_STATE_DIR/owned" "$LAB_STATE_DIR/role" "$LAB_STATE_DIR/kubeconfig.sha256" "$LAB_STATE_DIR/kubeconfig.user"
 echo "Local cluster reset. Packages, images, host settings and possible local volume data retained."
 echo "Firewall rules may remain. No host-wide firewall flush. Reset other nodes separately."

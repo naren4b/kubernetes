@@ -2,6 +2,29 @@
 
 Create a small, disposable kubeadm cluster on an existing Ubuntu 24.04 machine, add only what an experiment needs, capture evidence, and reset the Kubernetes state. VM creation, EC2, Terraform, external firewalls and machine termination are out of scope.
 
+## Quick start
+
+The default install creates a single-node Kubernetes cluster where the control plane also runs workloads. Only the Kubernetes runtime, control plane, CoreDNS, kube-proxy and Calico networking are installed. No add-ons are installed automatically.
+
+```bash
+git clone https://github.com/naren4b/kubernetes.git
+cd kubernetes
+make cluster
+make status
+```
+
+### Infrastructure network access
+
+The infrastructure owner manages security groups, external firewalls and SSH access. The installer does not open or close any ports.
+
+| Access | TCP port | Purpose |
+| --- | --- | --- |
+| Applications | 80, 443 | Reserved for HTTP and HTTPS experiments |
+| VM access | 22 | Existing SSH service |
+| Kubernetes API | 6443 | kubectl and authorized API clients |
+
+Restrict SSH and the Kubernetes API to trusted source addresses. Ports 80 and 443 remain available for later experiments; the base install does not start an ingress controller or application listener. The cluster also needs outbound registry and package access. Internal Kubernetes and CNI traffic must work locally; the table is not a host-wide firewall allowlist.
+
 ## Layers
 
 ```mermaid
@@ -120,7 +143,7 @@ Reset and reinstall act only on the local owned lab. Save redacted evidence firs
 
 ## Compatibility
 
-The original [install-kubernetes.sh](labs/00-cluster-bootstrap/install-kubernetes.sh) remains an entry point and retains its previous behavior of automatically adding local-path after install/reinstall. The original [setup-cli-tools.sh](labs/00-cluster-bootstrap/setup-cli-tools.sh) configures completion and installs Helm. Both now require the complete repository checkout, not just a standalone downloaded file. Use make cluster for the new minimal base. See [bootstrap exercise](labs/00-cluster-bootstrap/README.md), [learning plan](LEARNING-PLAN.md) and [checkpoint](CHECKPOINT.md).
+The original [install-kubernetes.sh](labs/00-cluster-bootstrap/install-kubernetes.sh) remains an entry point for the same minimal base. Install and reinstall no longer add local-path automatically; use make storage only when needed. The original [setup-cli-tools.sh](labs/00-cluster-bootstrap/setup-cli-tools.sh) configures completion and installs Helm. Both now require the complete repository checkout, not just a standalone downloaded file. Use make cluster for the new minimal base. See [bootstrap exercise](labs/00-cluster-bootstrap/README.md), [learning plan](LEARNING-PLAN.md) and [checkpoint](CHECKPOINT.md).
 
 ## Sources
 
@@ -135,4 +158,4 @@ The original [install-kubernetes.sh](labs/00-cluster-bootstrap/install-kubernete
 
 ## Verification
 
-Run make check for offline Bash syntax, configuration overrides, Make target dry runs and destructive confirmation checks. The Traefik modes were checked against the pinned chart values schema during development. No chart rendering or new live install, worker join, gateway traffic, storage or reset test has been performed.
+Run make check for offline Bash syntax, configuration defaults and overrides, Make target dry runs, legacy wrapper dispatch and destructive confirmation checks. The Traefik modes were checked against the pinned chart values schema during development. No chart rendering or new live install, worker join, gateway traffic, storage or reset test has been performed.

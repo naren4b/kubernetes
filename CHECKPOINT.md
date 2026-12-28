@@ -41,3 +41,7 @@ Owner clarified the objective: create a standard disposable Kubernetes lab on ex
 ## Standalone public repository | 2026-12-28
 
 Moved the complete layered lab snapshot, learning plan and existing checkpoints to naren4b/kubernetes. Preserved earlier technical observations and removed the private lab hostname from the public record. No new runtime evidence is implied.
+
+## Minimal single-node baseline | 2026-12-28
+
+Owner confirmed that only working Kubernetes is needed by default. Both install entry points now skip optional storage and other add-ons. The base waits for node readiness, CoreDNS, kube-proxy and Calico components. TCP 22, 80, 443 and 6443 are infrastructure access requirements, not firewall changes made by the script. HTTP and HTTPS have no default application listener. Offline checks include port defaults and legacy installer dispatch. Live validation is pending.

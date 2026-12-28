@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Compatibility entrypoint. Legacy install/reinstall still include local-path.
+# Compatibility entrypoint for the minimal Kubernetes base.
 set -Eeuo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-ACTION=${1:-install}
-bash "$ROOT/bootstrap/cluster.sh" "$@"
-case "$ACTION" in install|reinstall) bash "$ROOT/addons/storage.sh" ;; esac
+exec bash "$ROOT/bootstrap/cluster.sh" "$@"

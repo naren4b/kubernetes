@@ -1,6 +1,6 @@
 # Lab 00: Bootstrap and inspect
 
-Use the [layered lab framework](../../README.md) from an existing dedicated Ubuntu machine. Run make cluster from the kubernetes directory for the minimal base; install optional components on demand. The old installer wrapper also installs local-path storage for compatibility.
+Use the [layered lab framework](../../README.md) from an existing dedicated Ubuntu machine. Run make cluster from the kubernetes directory for the minimal base; install optional components on demand. The legacy installer wrapper also installs only the minimal base. SSH and external access rules are infrastructure prerequisites; HTTP and HTTPS ports are reserved for later experiments.
 
 Collect redacted evidence after installation:
 

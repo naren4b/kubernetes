@@ -12,6 +12,7 @@ api_server_sans() {
 
 stage_main() (
 require_root; require_os; fresh_node; need kubeadm kubectl
+validate_cni "$CNI" "$K8S_MINOR"
 [[ $CLUSTER_MODE == single-node || $CLUSTER_MODE == multi-node ]] || die "Invalid CLUSTER_MODE."
 [[ ! -e "$LAB_HOME/.kube/config" ]] || die "Existing user kubeconfig; move it aside explicitly."
 check_network control-plane
@@ -41,9 +42,14 @@ $cert_sans
 networking:
   podSubnet: "$POD_CIDR"
   serviceSubnet: "$SERVICE_CIDR"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+serverTLSBootstrap: true
 CONFIG
 kubeadm config validate --config "$tmp"
 mark_owned control-plane
+printf '%s\n' "$CNI" >"$LAB_STATE_DIR/cni"
 configure_api_endpoint
 kubeadm init --config "$tmp" --skip-token-print
 install -d -m 0700 -o "$LAB_USER" -g "$(id -gn "$LAB_USER")" "$LAB_HOME/.kube"

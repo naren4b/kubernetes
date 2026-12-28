@@ -20,6 +20,11 @@ NODE_IP=192.0.2.5 HTTP_HOST_PORT=8080 bash -c 'source lab.conf; [[ $NODE_IP == 1
 env -u SSH_PORT -u API_SERVER_PORT -u HTTP_HOST_PORT -u HTTPS_HOST_PORT bash -c 'source lab.conf; [[ $SSH_PORT == 22 && $API_SERVER_PORT == 6443 && $HTTP_HOST_PORT == 80 && $HTTPS_HOST_PORT == 443 ]]'
 LAB_USER=explicit-user SUDO_USER=other-user bash -c 'source lab.conf; [[ $LAB_USER == explicit-user ]]'
 source lib/common.sh
+# Exact patch defaults for supported release lines.
+for pair in v1.35:1.35.12-1.1 v1.36:1.36.8-1.1 v1.37:1.37.4-1.1; do
+  env -u K8S_PACKAGE_VERSION K8S_MINOR="${pair%%:*}" EXPECTED="${pair#*:}" bash -c 'source lab.conf; [[ $DEFAULT_K8S_PACKAGE_VERSION == "$EXPECTED" && -z $K8S_PACKAGE_VERSION ]]'
+done
+K8S_MINOR=v1.36 K8S_PACKAGE_VERSION=1.36.7-1.1 bash -c 'source lab.conf; [[ $K8S_PACKAGE_VERSION == 1.36.7-1.1 ]]'
 # Check exact official repository paths, including the slash after stable:.
 [[ "$(kubernetes_repo_url v1.36)/Release.key" == 'https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key' ]]
 [[ "$(kubernetes_repo_url v1.37)/" == 'https://pkgs.k8s.io/core:/stable:/v1.37/deb/' ]]
@@ -40,8 +45,8 @@ if (kubernetes_repo_url latest); then echo 'Invalid repository minor accepted'; 
 )
 validate_os ubuntu 24.04
 validate_os ubuntu 26.04
-if (validate_os ubuntu 22.04); then echo 'Unreviewed Ubuntu 22.04 accepted'; exit 1; fi
-if (validate_os ubuntu 26.10); then echo 'Unreviewed Ubuntu 26.10 accepted'; exit 1; fi
+validate_os ubuntu 22.04
+validate_os ubuntu 26.10
 if (validate_os debian 26.04); then echo 'Unsupported distribution accepted'; exit 1; fi
 report_host_resources control-plane 2 4096 100
 report_host_resources control-plane 24 12288 1000
@@ -133,7 +138,7 @@ make -n reinstall CONFIRM=yes >/dev/null
   }
   git() {
     case "$1" in
-      clone) [[ $* == *'https://github.com/naren4b/kubernetes.git'* ]]; mkdir "$LAB_DIR"; touch "$LAB_DIR/install.sh" "$LAB_DIR/Makefile" ;;
+      clone) [[ $* == *'--branch v1.36 https://github.com/naren4b/kubernetes.git'* ]]; mkdir "$LAB_DIR"; touch "$LAB_DIR/install.sh" "$LAB_DIR/Makefile" ;;
       rev-parse) echo mock-revision ;;
       *) return 1 ;;
     esac

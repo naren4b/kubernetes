@@ -9,15 +9,19 @@ else
   apt-get install -y containerd
 fi
 install -d /etc/containerd
-if [[ -f /etc/containerd/config.toml ]]; then
-  cp -a --update=none /etc/containerd/config.toml /etc/containerd/config.toml.k8s-lab.bak
+if [[ -f /etc/containerd/config.toml && ! -e /etc/containerd/config.toml.k8s-lab.bak ]]; then
+  cp -a /etc/containerd/config.toml /etc/containerd/config.toml.k8s-lab.bak
 fi
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 containerd config default >"$tmp"
 python3 - "$tmp" <<'PY'
 from pathlib import Path
-import sys, tomllib
+import sys
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 p=Path(sys.argv[1])
 s=p.read_text().replace('SystemdCgroup = false','SystemdCgroup = true')
 d=tomllib.loads(s)

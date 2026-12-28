@@ -9,19 +9,14 @@ LAB_HOME=$(getent passwd "$LAB_USER" | cut -d: -f6)
 die() { echo "$*" >&2; exit 1; }
 require_root() { [[ $EUID == 0 ]] || die "Run with sudo."; }
 validate_os() {
-  local detected_id=$1 detected_version=$2 version
-  if [[ $detected_id == "$OS_ID" ]]; then
-    for version in "${SUPPORTED_UBUNTU_VERSIONS[@]}"; do
-      if [[ $detected_version == "$version" ]]; then
-        return 0
-      fi
-    done
-  fi
-  die "Unsupported OS: $detected_id $detected_version. Use Ubuntu LTS: ${SUPPORTED_UBUNTU_VERSIONS[*]}."
+  local detected_id=$1 detected_version=$2
+  [[ $detected_id == "$OS_ID" ]] || die "Unsupported distribution: $detected_id $detected_version. Use Ubuntu with APT and systemd."
+  printf 'Detected OS: %s %s\n' "$detected_id" "$detected_version"
 }
 require_os() (
   source /etc/os-release
   validate_os "${ID:-unknown}" "${VERSION_ID:-unknown}"
+  need apt-get systemctl
 )
 need() { local cmd; for cmd in "$@"; do command -v "$cmd" >/dev/null || die "Missing prerequisite: $cmd"; done; }
 require_owned() { [[ -f $LAB_STATE_DIR/owned ]] || die "No lab ownership marker; unmanaged cluster refused."; }
@@ -206,6 +201,10 @@ install_prerequisite_tools() {
     echo "Prerequisite packages already installed."
   fi
   need make python3 curl gpg ip jq free modprobe
+  if ! python3 -c 'import tomllib' 2>/dev/null; then
+    apt-get install -y python3-tomli
+    python3 -c 'import tomli' || die "Python TOML parser is required."
+  fi
 }
 
 upgrade_target() {

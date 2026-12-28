@@ -7,7 +7,7 @@ require_root; require_os; fresh_node; need curl gpg jq
 systemctl is-active --quiet containerd
 configure_kubernetes_repo "$K8S_MINOR"
 installed=$(dpkg-query -W -f='${Version}' kubeadm 2>/dev/null || true)
-version=${K8S_PACKAGE_VERSION:-$installed}
+version=${K8S_PACKAGE_VERSION:-${installed:-$DEFAULT_K8S_PACKAGE_VERSION}}
 if [[ -z $version ]]; then
   version=$(apt-cache policy kubeadm | awk '/Candidate:/ && !found {print $2; found=1}')
 fi

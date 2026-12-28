@@ -12,13 +12,13 @@ upgrade:
 	@test "$(CONFIRM)" = yes && test -n "$(UPGRADE_PACKAGE_VERSION)" || { echo 'Set UPGRADE_PACKAGE_VERSION and CONFIRM=yes after backing up'; exit 2; }
 	$(SUDO) bash "$(ROOT)/upgrade-kubernetes.sh" "$(UPGRADE_PACKAGE_VERSION)" --yes
 worker:
-	$(SUDO) bash "$(ROOT)/bootstrap/cluster.sh" worker
+	$(SUDO) bash "$(ROOT)/install-kubernetes.sh" worker
 join-token:
-	$(SUDO) bash "$(ROOT)/operations/join-token.sh"
+	$(SUDO) bash "$(ROOT)/manage-kubernetes.sh" join-token
 status test security troubleshoot restart:
-	$(SUDO) bash "$(ROOT)/operations/$@.sh"
+	$(SUDO) bash "$(ROOT)/manage-kubernetes.sh" $@
 destroy reinstall:
 	@test "$(CONFIRM)" = yes || { echo 'Destructive action: use CONFIRM=yes'; exit 2; }
-	$(SUDO) bash "$(ROOT)/bootstrap/cluster.sh" $(if $(filter destroy,$@),reset,reinstall) --yes
+	$(SUDO) bash "$(ROOT)/manage-kubernetes.sh" $(if $(filter destroy,$@),reset,reinstall) --yes
 check:
 	bash "$(ROOT)/tests/check.sh"

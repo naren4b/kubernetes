@@ -80,3 +80,30 @@ preflight() {
   fi
   check_network "$1"
 }
+
+configure_kubernetes_repo() {
+  local minor=$1
+  [[ $minor =~ ^v1\.[0-9]+$ ]] || die "Invalid Kubernetes minor."
+  install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL --retry 3 "https://pkgs.k8s.io/core:/stable:${minor}/deb/Release.key" | gpg --batch --yes --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+  chmod 0644 /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+  printf 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/%s/deb/ /\n' "$minor" >/etc/apt/sources.list.d/kubernetes.list
+  apt-get update
+}
+
+upgrade_target() {
+  python3 - "$1" "$2" <<'PY'
+import re
+import sys
+
+current, package = sys.argv[1:]
+old = re.fullmatch(r"v(1)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", current)
+new = re.fullmatch(r"(1)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-[0-9]+(?:\.[0-9]+)*", package)
+if not old or not new:
+    sys.exit("Use stable versions and an exact APT package version, for example 1.36.9-1.1.")
+a, b = tuple(map(int, old.groups())), tuple(map(int, new.groups()))
+if b <= a or b[1] not in (a[1], a[1] + 1):
+    sys.exit("Target must be newer, within the same minor or the next minor.")
+print("v" + ".".join(map(str, b)))
+PY
+}

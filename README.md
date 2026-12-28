@@ -4,6 +4,19 @@ Designed for a **fresh Ubuntu 24.04 or 26.04 LTS VM**. Install a standard kubead
 
 ## Quick start
 
+On a fresh Ubuntu VM, download and inspect the bootstrap script from the reviewed main branch, then run it as your intended login user:
+
+```bash
+wget -O bootstrap.sh https://raw.githubusercontent.com/naren4b/kubernetes/main/bootstrap.sh
+bash bootstrap.sh
+source ~/.bashrc
+```
+
+Optional inputs: `bash bootstrap.sh v1.36 api.example.com`. The hostname must resolve to the selected local IPv4 address. The script clones into ~/kubernetes, installs any missing Git and prerequisite tools, then runs make install. It refuses an existing checkout instead of overwriting it. Review the script before running it with sudo privileges. All existing installation stage logs are retained.
+
+To install manually:
+
+
 ```bash
 git clone https://github.com/naren4b/kubernetes.git
 cd kubernetes

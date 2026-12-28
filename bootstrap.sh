@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Bootstrap a fresh Ubuntu lab from the reviewed main branch.
+# Usage: bash bootstrap.sh [K8S_MINOR] [API_SERVER_HOSTNAME]
+set -Eeuo pipefail
+
+main() {
+  local repo=https://github.com/naren4b/kubernetes.git
+  local directory="${LAB_DIR:-$HOME/kubernetes}"
+  local admin_user="${LAB_USER:-${SUDO_USER:-$(id -un)}}"
+  local minor="${1:-${K8S_MINOR:-}}"
+  local api_hostname="${2:-${API_SERVER_HOSTNAME:-}}"
+  local -a elevate=() settings=()
+  [[ $# -le 2 ]] || { echo 'Usage: bootstrap.sh [K8S_MINOR] [API_SERVER_HOSTNAME]' >&2; return 2; }
+  source /etc/os-release
+  [[ $ID == ubuntu && ( $VERSION_ID == 24.04 || $VERSION_ID == 26.04 ) ]] || {
+    echo 'Use Ubuntu 24.04 or 26.04 LTS.' >&2; return 1;
+  }
+  getent passwd "$admin_user" >/dev/null || { echo "Unknown administrator: $admin_user" >&2; return 1; }
+  [[ ! -e $directory && ! -L $directory ]] || {
+    echo "Directory already exists: $directory. Inspect it and resume manually; nothing overwritten." >&2; return 1;
+  }
+  if (( EUID != 0 )); then
+    command -v sudo >/dev/null || { echo 'sudo is required.' >&2; return 1; }
+    elevate=(sudo)
+  fi
+  # Only install Git if needed. The repository pre-check installs other tools.
+  if ! command -v git >/dev/null; then
+    "${elevate[@]}" env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get update
+    "${elevate[@]}" env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y git ca-certificates
+  fi
+  git clone --depth 1 --branch main "$repo" "$directory"
+  cd "$directory"
+  printf 'Repository revision: %s\n' "$(git rev-parse HEAD)"
+  [[ -f install.sh && -f Makefile ]] || { echo 'Required installer files are missing.' >&2; return 1; }
+  settings=("LAB_USER=$admin_user" "CLUSTER_MODE=single-node")
+  [[ -z $minor ]] || settings+=("K8S_MINOR=$minor")
+  [[ -z $api_hostname ]] || settings+=("API_SERVER_HOSTNAME=$api_hostname")
+  [[ -z ${K8S_PACKAGE_VERSION:-} ]] || settings+=("K8S_PACKAGE_VERSION=$K8S_PACKAGE_VERSION")
+  [[ -z ${NODE_IP:-} ]] || settings+=("NODE_IP=$NODE_IP")
+  [[ -z ${WAIT_TIMEOUT:-} ]] || settings+=("WAIT_TIMEOUT=$WAIT_TIMEOUT")
+  "${elevate[@]}" env "${settings[@]}" bash install.sh
+  "${elevate[@]}" env "${settings[@]}" make install
+  printf 'Installation complete. Repository: %s\n' "$directory"
+  printf 'As %s, open an interactive Bash shell and run: source ~/.bashrc; kubectl get nodes\n' "$admin_user"
+}
+
+# Calling main last prevents an incomplete downloaded function from running.
+main "$@"

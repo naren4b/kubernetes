@@ -123,6 +123,29 @@ make -n reinstall CONFIRM=yes >/dev/null
   grep -Fxq '  complete -o default -F __start_kubectl k' "$tmp/.bashrc"
   bash -n "$tmp/.bashrc"
 )
+# Mock the bootstrap on a fresh home: no network, APT or cluster changes.
+(
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  export LAB_DIR="$tmp/kubernetes" LAB_USER="$(id -un)"
+  source() {
+    if [[ $1 == /etc/os-release ]]; then ID=ubuntu; VERSION_ID=26.04; else builtin source "$@"; fi
+  }
+  git() {
+    case "$1" in
+      clone) [[ $* == *'https://github.com/naren4b/kubernetes.git'* ]]; mkdir "$LAB_DIR"; touch "$LAB_DIR/install.sh" "$LAB_DIR/Makefile" ;;
+      rev-parse) echo mock-revision ;;
+      *) return 1 ;;
+    esac
+  }
+  # The script uses sudo env as a non-root user and env directly as root.
+  env() { printf '%s\n' "$*" >> "$tmp/bootstrap-calls"; }
+  sudo() { "$@"; }
+  builtin source "$LAB_ROOT/bootstrap.sh" v1.36 api.example.com
+  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*bash install.sh' "$tmp/bootstrap-calls"
+  grep -Eq 'K8S_MINOR=v1.36 API_SERVER_HOSTNAME=api.example.com .*make install' "$tmp/bootstrap-calls"
+  if main; then echo 'Existing bootstrap directory accepted'; exit 1; fi
+)
 # Verify real log tee/exit behavior with an isolated fixture, not a VM stage.
 (
   tmp=$(mktemp -d)

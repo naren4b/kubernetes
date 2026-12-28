@@ -42,7 +42,7 @@ detect_ip() {
 check_network() {
   detect_ip
   python3 - "$NODE_IP" "$API_SERVER_HOSTNAME" "$POD_CIDR" "$SERVICE_CIDR" "$API_SERVER_PORT" "$NODE_NAME" "$1" "${2:-check-routes}" <<'PY'
-import ipaddress, json, re, socket, subprocess, sys
+import ipaddress, json, re, subprocess, sys
 ip, host, pod, svc, port, name, role, route_check = sys.argv[1:]
 ipaddress.IPv4Address(ip)
 if not re.fullmatch(r'(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*', name):
@@ -60,11 +60,6 @@ if not port.isdecimal() or not 1 <= int(port) <= 65535:
 local = {a['local'] for i in json.loads(subprocess.check_output(['ip','-j','-4','addr'])) for a in i.get('addr_info', [])}
 if ip not in local:
     raise SystemExit("NODE_IP must be a local IPv4 address")
-addresses = {a[4][0] for a in socket.getaddrinfo(host,int(port),socket.AF_INET)}
-if role == 'control-plane' and addresses != {ip}:
-    raise SystemExit(f"{host} must resolve only to {ip}; configure DNS or /etc/hosts first")
-if role == 'worker' and (len(addresses) != 1 or ip in addresses):
-    raise SystemExit("Worker needs the existing control-plane hostname, not its own")
 nets = [ipaddress.IPv4Network(x) for x in (pod,svc)]
 if nets[0].overlaps(nets[1]):
     raise SystemExit("Pod and Service CIDRs overlap")
@@ -73,7 +68,17 @@ for route in ([] if route_check == 'skip-routes' else json.loads(subprocess.chec
     if dst != 'default' and any(n.overlaps(ipaddress.IPv4Network(dst,strict=False)) for n in nets):
         raise SystemExit(f"Cluster CIDR overlaps host route {dst}")
 PY
+  python3 "$LAB_ROOT/lib/api_endpoint.py" check "$NODE_IP" "$API_SERVER_HOSTNAME" "$API_SERVER_PORT" "$1"
 }
+
+configure_api_endpoint() {
+  python3 "$LAB_ROOT/lib/api_endpoint.py" configure "$NODE_IP" "$API_SERVER_HOSTNAME" "$API_SERVER_PORT" /etc/hosts "$LAB_STATE_DIR/api-hosts-entry"
+}
+
+reset_api_endpoint() {
+  python3 "$LAB_ROOT/lib/api_endpoint.py" reset /etc/hosts "$LAB_STATE_DIR/api-hosts-entry"
+}
+
 # Report actual capacity without imposing custom sizing limits.
 report_host_resources() {
   local role=$1 cpus=$2 ram_mib=$3 disk_gib=$4

@@ -26,9 +26,20 @@ bash bootstrap.sh
 source ~/.bashrc
 ```
 
-Optional inputs: `bash bootstrap.sh v1.36 api.example.com`. The hostname must resolve to the selected local IPv4 address. The script clones into ~/kubernetes, installs any missing Git and prerequisite tools, then runs make install. It refuses an existing checkout instead of overwriting it. Review the script before running it with sudo privileges. All existing installation stage logs are retained.
+Optional inputs: `bash bootstrap.sh v1.36 api.example.com`. For a public EC2 address, use the public IPv4 nip.io option below. The script clones into ~/kubernetes, installs any missing Git and prerequisite tools, then runs make install. It refuses an existing checkout instead of overwriting it. Review the script before running it with sudo privileges. All existing installation stage logs are retained.
 
 To publish a Gist, copy the complete bootstrap.sh file, including its shebang. Keep only this entrypoint in the Gist; the installation logic and settings stay in this repository. Use the Gist's raw URL with wget, and run as the intended login user.
+
+### Remote EC2 administration
+
+Pass the instance's public IPv4 address (or its matching nip.io hostname) to the bootstrap. The public IP is an input, not the node IP:
+
+```bash
+bash bootstrap.sh v1.36 "$PUBLIC_IP"
+# Equivalent: bash bootstrap.sh v1.36 "$PUBLIC_IP.nip.io"
+```
+
+The installer uses the private node IP for kubeadm and the nip.io hostname in the API endpoint and certificate. On the control plane, it adds one managed /etc/hosts entry only when public DNS resolves to the embedded public IP; the local API path then uses the private IP. Reset removes the exact lab-owned entry and preserves unrelated host mappings. The infrastructure owner must allow TCP 6443 only from trusted administrator sources. See [OPERATIONS.md](OPERATIONS.md#remote-api-access) for local access and limitations.
 
 To install manually:
 
@@ -70,7 +81,7 @@ Review and redact the failed stage log before sharing it with the advisor. No ra
 
 - Dedicated Ubuntu VM with APT and systemd, sudo, Python 3 and working DNS and package/image registry access.
 - Follow kubeadm requirements: at least 2 CPUs on a control-plane VM and 2 GB RAM per node. No fixed maximum CPU, RAM or disk capacity. Available resources are detected; the disk check is advisory. Kubeadm preflight remains authoritative.
-- The API hostname must resolve to the selected local IPv4 address. Defaults and overrides are in [lab.conf](lab.conf).
+- The API hostname must resolve to the selected local IPv4 address, or use the public IPv4 nip.io option described below. Defaults and overrides are in [lab.conf](lab.conf).
 - Infrastructure controls TCP 22 (SSH), 6443 (API) and 80/443 (future applications). A port is externally reachable only if a service is listening and the network permits access. No default HTTP/HTTPS listener is installed. Restrict SSH and API access to trusted sources; never expose etcd or kubelet publicly. Required internal Kubernetes and CNI traffic must still work.
 
 Kubeadm defaults provide the baseline TLS and RBAC controls. Single-node scheduling is intentional; this is not an HA cluster or a fully hardened production service. Review the [Kubernetes security checklist](https://kubernetes.io/docs/concepts/security/security-checklist/) before production use.

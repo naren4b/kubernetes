@@ -89,6 +89,8 @@ The kubeconfig grants cluster-admin access. Keep it private, never commit it, an
 
 ## Select networking
 
+For production networking design, IP planning, CNI trade-offs and scaling, see the [Kubernetes networking reference](https://github.com/naren4b/self-hosted-kubernetes/tree/main/docs/kubernetes-networking).
+
 The interactive bootstrap asks for the CNI (default Cilium). For unattended setup:
 
 ```bash
